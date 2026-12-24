@@ -16,26 +16,48 @@ var App={
         try{var tg=window.Telegram&&window.Telegram.WebApp;if(tg){tg.ready();tg.expand();}}catch(e){}
         // Vérifie l'état $FRANC au démarrage, avec quelques retries (initData peut arriver avec un léger délai)
         this.detectFranc();
-        [500,1500,3500].forEach(function(ms){setTimeout(function(){self.detectFranc(true);},ms);});
+        [500,1500,3500,8000].forEach(function(ms){setTimeout(function(){if(!Engine._franc.ok)self.detectFranc(true);},ms);});
         // Re-vérifie au retour sur l'appli (visibilitychange + focus + pageshow)
         document.addEventListener('visibilitychange',function(){
             if(document.visibilityState==='visible')self.detectFranc(true);
         });
-        window.addEventListener('focus',function(){self.detectFranc(true);});
         window.addEventListener('pageshow',function(){self.detectFranc(true);});
+        // Revérification périodique : seulement tant que le $FRANC n'est pas détecté.
+        // Rapide (15 s) si on attend le wallet, sinon toutes les 2 min.
         setInterval(function(){
-            if(document.visibilityState==='visible')self.detectFranc(true);
+            if(document.visibilityState!=='visible'||Engine.hasFranc())return;
+            var gate=document.getElementById('wallet-gate');
+            var waiting=(gate&&!gate.classList.contains('hidden'))||Date.now()-(self._walletOpenedAt||0)<300000;
+            if(waiting||Date.now()-(self._lastDetect||0)>120000)self.detectFranc(true);
         },15000);
         // ── Mise en veille / arrière-plan : on stoppe le jeu, on reprend au retour ──
         document.addEventListener('visibilitychange',function(){
             if(document.visibilityState==='hidden')self.suspendGame();
             else self.resumeGame();
         });
-        window.addEventListener('blur',function(){self.suspendGame();});
+        // Clic en dehors du jeu. Sur PC la fenêtre reste visible : on coupe juste le son.
+        // Sur téléphone on met en veille (Telegram n'envoie pas toujours visibilitychange).
+        window.addEventListener('blur',function(){
+            if(self._isDesktop){
+                self._blurred=true;
+                try{if(self.pet)Storage.save(self.pet);}catch(e){}
+                self.syncPetState();
+                try{self.updateAudio();}catch(e){}
+            }else self.suspendGame();
+        });
+        // Retour dans le jeu : focus OU premier appui, sinon Francis restait figé
+        var back=function(){
+            if(!self._blurred&&!self._suspended)return;
+            if(document.visibilityState==='hidden')return;
+            self._blurred=false;
+            self.resumeGame();
+        };
+        window.addEventListener('focus',back);
+        document.addEventListener('pointerdown',back,true);
         window.addEventListener('pagehide',function(){self.suspendGame();});
     },
 
-    _suspended:false,
+    _suspended:false,_blurred:false,
     // ── Synchronisation de l'état vers Supabase (save-pet-state) ──
     // Envoie un instantané léger des jauges + la LANGUE du joueur + le consentement notifs.
     // C'est ce qui permet au cron serveur (notify-pets) de recalculer les jauges et
@@ -45,10 +67,12 @@ var App={
         var ic=document.getElementById('notif-icon');
         if(ic)ic.textContent=this.notifEnabled?'🔔':'🔕';
     },
-    syncPetState:function(){
+    syncPetState:function(force){
         try{
             var tg=window.Telegram&&window.Telegram.WebApp;
             if(!tg||!tg.initData||!this.pet)return;
+            // Rien à envoyer si les alertes sont coupées (et que le serveur le sait déjà)
+            if(!this.notifEnabled&&!force)return;
             var p=this.pet;
             fetch(Engine.SUPABASE+'/save-pet-state',{
                 method:'POST',headers:{'Content-Type':'application/json'},
@@ -59,7 +83,7 @@ var App={
                     state:{
                         faim:p.faim,sante:p.sante,bonheur:p.bonheur,energie:p.energie,
                         hygiene:p.hygiene,amour:p.amour,jeu:(p.jeu||0),stade:p.stade,
-                        estMort:!!p.estMort,derniereUpdate:p.derniereUpdate
+                        estMort:!!p.estMort,isSleeping:!!p.isSleeping,derniereUpdate:p.derniereUpdate
                     }
                 })
             }).catch(function(){});
@@ -114,13 +138,15 @@ var App={
         }
         // Resynchronise le son selon l'état courant
         try{this.updateAudio();}catch(e){}
-        // Re-vérifie le $FRANC au retour
-        this.detectFranc(true);
     },
 
     _detecting:false,
     detectFranc:function(force){
         if(this._detecting&&!force)return;
+        // $FRANC déjà confirmé : une vérification toutes les 10 min suffit ; sinon 1 appel par 4 s au plus
+        var gap=Engine.hasFranc()?600000:4000;
+        if(Engine._franc.ok&&Date.now()-(this._lastDetect||0)<gap){this.updateHolderBadge();return;}
+        this._lastDetect=Date.now();
         this._detecting=true;
         var self=this;
         // Sécurité : on relâche le verrou après 8s même si le fetch traîne (comme FrancRun)
@@ -306,7 +332,7 @@ var App={
             try{localStorage.setItem('francis_notif',self.notifEnabled?'on':'off');}catch(e){}
             self._updateNotifIcon();
             Renderer.toast(I18n.t(self.notifEnabled?'t_notif_on':'t_notif_off'));
-            self.syncPetState(); // informe le serveur (notifs_on + état + langue)
+            self.syncPetState(true); // informe le serveur (notifs_on + état + langue)
         });
         document.getElementById('btn-evo-ok').addEventListener('click',function(){Renderer.hideEvolution();});
         document.getElementById('btn-restart').addEventListener('click',function(){Renderer.hideDeath();self.newGame();});
@@ -336,6 +362,7 @@ var App={
 
     _nearPet:function(cx,cy){var pw=document.getElementById('pet-wrapper');if(!pw)return false;var r=pw.getBoundingClientRect(),m=40;return cx>r.left-m&&cx<r.right+m&&cy>r.top-m&&cy<r.bottom+m;},
     openWallet:function(){
+        this._walletOpenedAt=Date.now();
         Engine.openWallet();
         Renderer.toast(I18n.t('t_wallet_checking'));
         var self=this;
@@ -391,7 +418,7 @@ var App={
         this.initAudio();
         var self=this;
         // En arrière-plan : aucun son
-        if(this._suspended||document.visibilityState==='hidden'){
+        if(this._suspended||this._blurred||document.visibilityState==='hidden'){
             this._ambientAudio.pause();this._rainAudio.pause();if(this._alarmAudio)this._alarmAudio.pause();
             return;
         }
@@ -464,7 +491,7 @@ var App={
     setPause:function(state){
         this.paused=state;
         var icon=document.getElementById('pause-icon');if(icon)icon.textContent=this.paused?'▶️':'⏸️';
-        var lbl=document.getElementById('pause-label');if(lbl)lbl.textContent=this.paused?'Reprendre':'Pause';
+        var lbl=document.getElementById('pause-label');if(lbl)lbl.textContent=this.paused?(I18n.lang==='fr'?'Reprendre':'Resume'):'Pause';
         var ov=document.getElementById('pause-overlay');if(ov)ov.classList.toggle('hidden',!this.paused);
         if(this.pet){
             this.pet.isPaused=this.paused;
