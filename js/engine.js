@@ -43,7 +43,7 @@ const Engine = {
     SUPABASE:'https://mubqtnqulpyehkgubhnh.supabase.co/functions/v1',
     WALLET_MINIAPP:'https://t.me/FrancisLeCoqBot/wallet',
     GAME_ID:'tamagotchi',
-    _franc:{hasFranc:false,walletLinked:false,balance:0,address:'',checked:false,reason:null},
+    _franc:{hasFranc:false,walletLinked:false,balance:0,address:'',checked:false,ok:false,reason:null},
 
     isWalletConnected() {
         // "Connecté & illimité" = détient du $FRANC (vérifié serveur)
@@ -75,6 +75,7 @@ const Engine = {
             body:JSON.stringify({initData:initData,game_id:this.GAME_ID})
         }).then(function(r){return r.ok?r.json():null;}).then(function(d){
             if(d){
+                self._franc.ok=true; // réponse valide reçue du serveur
                 self._franc.walletLinked=!!d.walletLinked;
                 // Verdict de déblocage : nouveau backend → d.unlocked,
                 // ancien backend → fallback (walletLinked && hasFranc). Les deux marchent.
@@ -127,8 +128,10 @@ const Engine = {
     createPet(name) {
         var now = Date.now();
         return { nom:name||'Francis', stade:0,
-            faim:50,bonheur:40,energie:60,sante:70,hygiene:50,intellect:20,amour:15,
-            experience:0,actions:0,soinTotal:0,coins:0,housingLevel:0,jeu:0,travail:0,
+            // Départ assez confortable pour tenir une nuit (~10 h) sans soins.
+            // Avant : jeu 0 + amour 15 = « dépression » au bout d'environ 1 h.
+            faim:80,bonheur:60,energie:80,sante:85,hygiene:70,intellect:20,amour:55,
+            experience:0,actions:0,soinTotal:0,coins:0,housingLevel:0,jeu:55,travail:0,
             neLe:now,derniereUpdate:now,derniereEvolution:now,dernierePoop:now,dernierePipi:now,startRealHour:new Date().getHours(),
             cooldowns:{},poops:0,pipis:0,healthActionCount:0,
             estMort:false,causeMort:null,isSleeping:false,sleepStart:null,farm:null
