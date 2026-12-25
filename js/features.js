@@ -112,20 +112,7 @@ var Features = {
     _animRenard:function(scene){
         if(!scene)return;
         var siren=document.createElement('div');siren.className='evt-siren';siren.id='evt-siren';scene.appendChild(siren);
-        for(var i=0;i<14;i++){
-            (function(idx){
-                var fox=document.createElement('img');fox.src='assets/events/renards.png';fox.className='evt-fox evt-tmp';
-                var fromLeft=Math.random()<.5;
-                fox.style.cssText='position:absolute;width:'+(70+Math.random()*50)+'px;z-index:232;pointer-events:none;top:'+(30+Math.random()*55)+'%;left:'+(fromLeft?-20:115)+'%';
-                scene.appendChild(fox);
-                if(fox.animate)fox.animate([
-                    {left:(fromLeft?-20:115)+'%',opacity:0},
-                    {left:(15+Math.random()*70)+'%',opacity:1,offset:.4},
-                    {left:(15+Math.random()*70)+'%',opacity:1,offset:.85},
-                    {opacity:.9}
-                ],{duration:10000,delay:idx*120,easing:'ease-out',fill:'forwards'});
-            })(i);
-        }
+        Foxes.start(scene); // la meute (js/foxes.js)
     },
     // Génère des tornades mobiles (sans rotation) sur tout l'écran, pour durationMs
     _spawnTornadoes:function(scene,count,durationMs){
@@ -183,30 +170,49 @@ var Features = {
         var scene=document.getElementById('scene');if(!scene)return;
         var old=document.getElementById('evt-chantal');if(old)old.remove();
         var oldb=document.getElementById('evt-chantal-bubble');if(oldb)oldb.remove();
-        var img=document.createElement('img');
-        img.src='assets/events/chantal.png';img.id='evt-chantal';img.className='evt-chantal';
+        var W=scene.clientWidth||360;
+        var ch=Puppet.create('assets/events/chantal.png');
+        ch.id='evt-chantal';ch.className='evt-chantal';
         // À DROITE de l'écran, position basse
-        img.style.cssText='position:absolute;right:3%;bottom:-5%;width:150px;z-index:14;pointer-events:none';
-        scene.appendChild(img);
-        // Bulle de dialogue au-dessus de la tête de Chantal
-        var bubble=document.createElement('div');
-        bubble.id='evt-chantal-bubble';bubble.className='evt-chantal-bubble evt-tmp';
-        bubble.textContent=I18n.t('ev_friend_bubble');
-        scene.appendChild(bubble);
+        ch.style.cssText='position:absolute;right:3%;bottom:-5%;width:150px;z-index:14;pointer-events:none';
+        ch.actor.face=-1; // elle arrive par la droite, tournée vers Francis
+        scene.appendChild(ch);
+        ch.actor.stroll(ch,190,0,W*.22,function(){
+            if(!ch.parentNode)return;
+            ch.actor.auto=['wave','tilt'];ch.actor.play('wave');
+            // La bulle ne sert que pendant la phase 1 (avant le choix)
+            var ov=document.getElementById('event-overlay');if(ov&&!ov.classList.contains('hidden'))return;
+            var bubble=document.createElement('div');
+            bubble.id='evt-chantal-bubble';bubble.className='evt-chantal-bubble evt-tmp';
+            bubble.textContent=I18n.t('ev_friend_bubble');
+            scene.appendChild(bubble);
+        });
         // Pousser Francis à gauche pour éviter la superposition
         if(typeof Renderer!=='undefined')Renderer._chantalActive=true;
+    },
+    // Chantal repart comme elle est venue
+    _leaveChantal:function(){
+        var chb=document.getElementById('evt-chantal-bubble');if(chb)chb.remove();
+        if(typeof Renderer!=='undefined')Renderer._chantalActive=false;
+        var ch=document.getElementById('evt-chantal');if(!ch)return;
+        ch.actor.auto=false;
+        ch.actor.stroll(ch,0,210,(ch.parentNode.clientWidth||360)*.24,function(){if(ch.parentNode)ch.remove();});
     },
 
     // ─── Issues (outcomes) ───
     _runChasseur:function(pet,cout){
         var scene=document.getElementById('scene');if(!scene)return;
         var self=this;
-        // Nettoyer les renards
+        // Les renards s'enfuient à l'arrivée du chasseur
+        Foxes.flee();
         this._clearTmp();
         var s=document.getElementById('evt-siren');if(s)s.remove();
-        var hunter=document.createElement('img');hunter.src='assets/events/chasseur.png';hunter.className='evt-hunter evt-tmp';
-        hunter.style.cssText='position:absolute;left:50%;bottom:4%;height:80%;transform:translateX(-50%);z-index:233;pointer-events:none;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))';
+        var W=scene.clientWidth||360,hw=scene.clientHeight*.8*467/700; // 467×700 : taille de l'image
+        var hunter=Puppet.create('assets/events/chasseur.png','width:100%;height:100%'),mid=(W-hw)/2;
+        hunter.className='evt-hunter evt-tmp';
+        hunter.style.cssText='position:absolute;left:0;bottom:4%;height:80%;width:'+hw+'px;z-index:4;pointer-events:none'; // devant le bâtiment, derrière Francis
         scene.appendChild(hunter);
+        hunter.actor.stroll(hunter,-hw,mid,W*.42,function(){hunter.actor.auto=['wave','tilt'];hunter.actor.play('wave');});
         // Message affiché en haut comme l'événement tempête (bannière scène, pas de débordement)
         if(typeof Renderer!=='undefined')Renderer.sceneNotif(I18n.t('ev_band_hunter')+(cout?' (-'+cout+' 🪙)':''));
         this._sceneCountdown(10,'',function(){
@@ -216,7 +222,8 @@ var Features = {
                 self._runCoinLoss(cout);
                 if(typeof Storage!=='undefined')Storage.save(pet);
             }
-            if(hunter.parentNode)hunter.remove();
+            hunter.actor.auto=false;
+            hunter.actor.stroll(hunter,mid,W+hw*.2,W*.5,function(){if(hunter.parentNode)hunter.remove();});
             self._stopAlarm();
             if(typeof Renderer!=='undefined'){Renderer.update(pet||App.pet);Renderer.sceneNotif(I18n.t('ev_toast_secured'));}
         });
@@ -324,8 +331,7 @@ var Features = {
         this._sceneCountdown(10,'',function(){
             clearInterval(iv);
             if(lbl.parentNode)lbl.remove();
-            var ch=document.getElementById('evt-chantal');if(ch)ch.remove();var chb=document.getElementById('evt-chantal-bubble');if(chb)chb.remove();
-            if(typeof Renderer!=='undefined')Renderer._chantalActive=false;
+            self._leaveChantal();
         },'pink');
     },
     _runEggCoins:function(){
@@ -347,8 +353,7 @@ var Features = {
         this._sceneCountdown(10,'',function(){
             clearInterval(iv);
             if(lbl.parentNode)lbl.remove();
-            var ch=document.getElementById('evt-chantal');if(ch)ch.remove();var chb=document.getElementById('evt-chantal-bubble');if(chb)chb.remove();
-            if(typeof Renderer!=='undefined')Renderer._chantalActive=false;
+            self._leaveChantal();
         },'pink');
     },
     _clearTmp:function(){
@@ -395,6 +400,11 @@ var Features = {
         else if(ev.id==='tempete')this._animTempete(document.getElementById('scene'));
         else if(ev.id==='malade')this._animVirus(document.getElementById('scene'));
         else if(ev.id==='ami')this._showChantal();
+        // Francis réagit : il tremble devant les renards et la tempête, il est patraque avec le virus
+        if(typeof Renderer!=='undefined'){
+            if(ev.id==='renard'||ev.id==='tempete')Renderer.setEventMood('scared');
+            else if(ev.id==='malade')Renderer.setEventMood('sick');
+        }
     },
     _startAlarm:function(){
         try{
@@ -430,6 +440,7 @@ var Features = {
                 var res=ch.effet(pet);
                 self.addJournal(pet,ev.emoji+' '+I18n.t(ev.titreKey)+' — '+res);
                 ov.classList.add('hidden');
+                if(typeof Renderer!=='undefined')Renderer.setEventMood(null);
                 // La bulle de Chantal ne s'affiche que pendant la phase 1 : on la retire dès le choix
                 var chb0=document.getElementById('evt-chantal-bubble');if(chb0)chb0.remove();
                 // Nettoyage post-choix

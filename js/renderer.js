@@ -1,43 +1,39 @@
 var Renderer={
     els:{},walkDir:1,walkTarget:50,currentPetX:50,
-    _lastMood:null,_lastSprite:'',_lastStade:-1,_curAnim:'idle',_curFlip:false,
+    _lastMood:null,_lastSprite:'',_lastStade:-1,
     _actionLock:false,
-
-    ANIMS:{
-        idle:'spriteIdle 2.5s ease-in-out infinite',
-        walking:'spriteWalk .4s ease-in-out infinite',
-        eating:'spriteEat .5s ease-in-out infinite',
-        sleeping:'spriteSleep 2s ease-in-out infinite',
-        happy:'spriteHappy .3s ease-in-out 3',
-        sad:'spriteSad 1.5s ease-in-out infinite',
-        sick:'spriteSick 1s ease-in-out infinite'
-    },
+    // Personnages animés (voir puppet.js) et état de la promenade
+    actor:null,henActor:null,farmActor:null,
+    _moodState:'idle',_eventMood:null,_tempState:null,_asleep:false,
+    _walking:false,_walkV:0,_rest:2,_goal:null,
 
     init:function(){
         var g=function(id){return document.getElementById(id)};
         this.els={pet:g('pet'),petSprite:g('pet-sprite'),petWrapper:g('pet-wrapper'),scene:g('scene'),sceneItems:g('scene-items'),poopContainer:g('poop-container'),emotionBubble:g('emotion-bubble'),emotionIcon:g('emotion-icon'),speechBubble:g('speech-bubble'),speechText:g('speech-text'),moodEmoji:g('mood-emoji')};
-        var style=document.createElement('style');
-        style.textContent='@keyframes spriteIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}@keyframes spriteWalk{0%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-3px) rotate(1deg)}}@keyframes spriteEat{0%,100%{transform:rotate(0)}25%{transform:rotate(6deg) translateY(3px)}75%{transform:rotate(-3deg)}}@keyframes spriteSleep{0%,100%{transform:scale(1)}50%{transform:scale(.97) translateY(2px)}}@keyframes spriteHappy{0%,100%{transform:translateY(0)}25%{transform:translateY(-10px) rotate(-3deg)}75%{transform:translateY(-10px) rotate(3deg)}}@keyframes spriteSad{0%,100%{transform:translateY(0)}50%{transform:translateY(2px) scale(.97)}}@keyframes spriteSick{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}';
-        document.head.appendChild(style);
-        this._applyAnim('idle');
+        this.actor=Puppet.attach(this.els.petSprite);
+        this.henActor=Puppet.attach(g('hen-sprite'));
+        this.farmActor=Puppet.attach(g('farm-francis-img'));
+        this.farmActor.auto=['peck','peck','scratch','tilt','shake','flap'];
+        var splash=Puppet.attach(document.querySelector('.splash-francis'));
+        splash.auto=['tilt','tilt','peck','shake','flap','crow'];
+        Puppet.attach(document.querySelector('.wg-reaper'));
+        Puppet.attach(document.querySelector('.death-faucheuse'));
     },
 
-    _applyAnim:function(name){
-        if(this._curAnim===name||this._actionLock)return;
-        this._curAnim=name;
-        var s=this.els.petSprite;if(!s)return;
-        s.style.animation=this.ANIMS[name]||this.ANIMS.idle;
+    // ═══ ATTITUDE — sans nom : celle de l'événement en cours, sinon celle de l'humeur ═══
+    _setState:function(name){this.actor.setState(name||this._tempState||this._eventMood||this._moodState);},
+    setEventMood:function(m){this._eventMood=m||null;if(!this._actionLock&&!this._calinLock)this._setState();},
+    _petScale:function(){return (typeof App!=='undefined'&&App._isDesktop)?.6:1;}, // même valeur que .is-desktop-frame .pet-wrapper
+    _turn:function(dir){this.walkDir=dir<0?-1:1;this.actor.look(this.walkDir);},
+    _faceTo:function(x){if(Math.abs(x-this.currentPetX)>2)this._turn(x-this.currentPetX);},
+    // Début d'une action : Francis s'arrête, se tourne vers faceX (en % de la scène) et prend l'attitude voulue
+    _beginAction:function(state,faceX){
+        this._resetLocks();this._actionLock=true;
+        this._goal=null;this._walking=false;this._walkV=0;
+        if(faceX!==undefined)this._faceTo(faceX);
+        this._setState(state);
     },
-    _forceAnim:function(name){
-        this._curAnim=name;
-        var s=this.els.petSprite;if(!s)return;
-        s.style.animation='none';var self=this;
-        requestAnimationFrame(function(){s.style.animation=self.ANIMS[name]||self.ANIMS.idle;});
-    },
-    _applyFlip:function(f){
-        if(this._curFlip===f)return;this._curFlip=f;
-        this.els.petWrapper.style.transform='translateX(-50%)'+(f?' scaleX(-1)':'');
-    },
+    _endAction:function(){this._actionLock=false;this._goal=null;this._walking=false;this._rest=1.2;this._setState();},
 
 
     update:function(pet){if(!pet)return;this.updateHUD(pet);this.updateStats(pet);this.updatePetSprite(pet);this.updatePoops(pet);this.updateSleepState(pet);this.updateMoodEmoji(pet);this.updateSleepButton(pet);},
@@ -96,21 +92,23 @@ var Renderer={
 
     updatePetSprite:function(pet){
         var sprite=Engine.getSpriteForPet(pet);
-        if(this._lastSprite!==sprite){this._lastSprite=sprite;this.els.petSprite.src=sprite;}
+        if(this._lastSprite!==sprite){this._lastSprite=sprite;this.els.petSprite.src=sprite;this.actor.setSrc(sprite);}
         var stage=Engine.STAGES[pet.stade];
         if(this._lastStade!==pet.stade){this._lastStade=pet.stade;this.els.pet.style.width=stage.size+'px';this.els.pet.style.height=stage.size+'px';}
-        if(!this._actionLock&&this._curAnim!=='walking'){
-            var sm=Engine.getSpriteMood?Engine.getSpriteMood(pet):Engine.getMood(pet);
-            if(sm==='sleeping')this._applyAnim('sleeping');
-            else if(sm==='malade')this._applyAnim('sick');
-            else if(sm==='sad')this._applyAnim('sad');
-            else this._applyAnim('idle');
-        }
+        this.actor.tempo=[1.25,1.12,1,1,.78][pet.stade]||1; // le poussin est vif, le vieux coq prend son temps
+        this._moodState={sleeping:'sleeping',malade:'sick',sad:'sad'}[Engine.getSpriteMood(pet)]||'idle';
+        if(!this._actionLock&&!this._calinLock)this._setState();
     },
 
     updateSleepState:function(pet){
-        this.els.petWrapper.classList.toggle('in-building',pet.isSleeping);
-        var zzz=document.getElementById('sleep-zzz');if(zzz)zzz.classList.toggle('hidden',!pet.isSleeping);
+        var asleep=!!pet.isSleeping,self=this;
+        this.els.petWrapper.classList.toggle('in-building',asleep);
+        var zzz=document.getElementById('sleep-zzz');if(zzz)zzz.classList.toggle('hidden',!asleep);
+        if(asleep===this._asleep)return;
+        this._asleep=asleep;clearTimeout(this._sleepT);
+        if(asleep){this._sleepT=setTimeout(function(){self.actor.hidden=true;},900);return;} // rentré dans son bâtiment : inutile de le dessiner
+        this.actor.hidden=false;this._walking=false;this._rest=3;
+        this._sleepT=setTimeout(function(){self.actor.play('stretch');},450); // il s'étire au réveil
     },
     updateSleepButton:function(pet){
         var btn=document.getElementById('btn-dormir');if(!btn)return;
@@ -118,13 +116,13 @@ var Renderer={
         if(pet.isSleeping){btn.classList.add('sleep-active');btn.classList.remove('on-cooldown');if(ic)ic.textContent='⏹️';if(lb)lb.textContent=I18n.t('act_wake');}
         else{btn.classList.remove('sleep-active');if(ic)ic.textContent='💤';if(lb)lb.textContent=I18n.t('act_sleep');}
     },
-    petPulse:function(){
-        var s=this.els.petSprite;if(!s)return;
-        s.style.transition='transform .14s ease';
-        s.style.transform='scale(.96)';
-        setTimeout(function(){s.style.transform='scale(1.02)';
-            setTimeout(function(){s.style.transform='scale(1)';},140);
-        },140);
+    petPulse:function(){this.actor.poke();},
+    // Caresse : il s'arrête et se blottit un instant, les yeux mi-clos
+    petCaress:function(){
+        var self=this;this._tempState='cuddle';this._walking=false;this._rest=1.8;
+        if(!this._actionLock&&!this._calinLock)this._setState();
+        clearTimeout(this._caressT);
+        this._caressT=setTimeout(function(){self._tempState=null;if(!self._actionLock&&!self._calinLock)self._setState();},1500);
     },
     _positionMoodEmoji:function(){
         var el=this.els.moodEmoji;if(!el||el.classList.contains('hidden'))return;
@@ -159,22 +157,72 @@ var Renderer={
         while(cp>tp){var pp=c.querySelector('.poop');if(pp)pp.remove();cp--;}
     },
 
-    tickMovement:function(pet){
+    // ═══ DÉPLACEMENTS — appelé à chaque image affichée, dt en secondes ═══
+    tickMovement:function(pet,dt){
+        var g=this._goal;
+        if(!pet||pet.isSleeping||pet.estMort){this._walkV=0;this._goal=null;this._walking=false;}
+        else if(g){if(this._advance(g.x,pet,dt)){this._goal=null;if(g.done)g.done();}}
+        else if(!this._actionLock&&!this._calinLock&&!this._showerLock&&!this._studyLock)this._wander(pet,dt);
+        else this._walkV=0;
         this._positionMoodEmoji();
-        if(!pet||pet.isSleeping||pet.estMort||this._actionLock||this._calinLock||this._showerLock||this._studyLock)return;
-        var maxX=this._chantalActive?52:85;
-        if(Math.random()<.02)this.walkTarget=15+Math.random()*(maxX-15);
-        if(this.currentPetX>maxX){this.walkTarget=Math.min(this.walkTarget,maxX);}
-        var dx=this.walkTarget-this.currentPetX;
-        if(Math.abs(dx)>2){
-            this.walkDir=dx>0?1:-1;this.currentPetX+=this.walkDir*.3;
-            this.els.petWrapper.style.left=this.currentPetX+'%';
-            this._applyAnim('walking');
-        }else{
-            if(this._curAnim==='walking')this._applyAnim('idle');
-            if(Math.random()<.005)this.walkTarget=15+Math.random()*70;
+        var b=this.els.speechBubble;if(b&&!b.classList.contains('hidden'))b.style.left=this.currentPetX+'%';
+    },
+    _walkTo:function(x,done){this._goal={x:x,done:done};},
+    // Avance vers x (en % de la scène) : accélère, puis ralentit à l'approche. Renvoie vrai une fois arrivé.
+    _advance:function(x,pet,dt){
+        var a=this.actor,W=this.els.scene.clientWidth||360,sc=this._petScale();
+        var dx=(x-this.currentPetX)/100*W,left=Math.abs(dx),dir=dx<0?-1:1;
+        if(left<.5){this._walkV=0;return true;}
+        if(dir!==this.walkDir||a.facing!==dir){this._walkV=0;this._turn(dir);}
+        var max=Engine.STAGES[pet.stade].size*.33*sc*({sad:.65,sick:.5}[a.state]||1)*(pet.stade===4?.75:1);
+        var want=Math.min(max,Math.sqrt(3.2*max*left)+4);
+        this._walkV+=Math.max(-4*max*dt,Math.min(2.6*max*dt,want-this._walkV));
+        var d=Math.min(left,this._walkV*dt);
+        this.currentPetX+=dir*d/W*100;
+        this.els.petWrapper.style.left=this.currentPetX.toFixed(3)+'%';
+        a.walk(d/((a.k||.25)*sc)); // les pattes suivent la distance réellement parcourue
+        return false;
+    },
+    // Un renard lui saute dessus : il fait face et sursaute
+    startled:function(dx){
+        if(this._actionLock||this._asleep)return;
+        this._turn(dx);this._rest=1.3;this.actor.play(Math.random()<.5?'flap':'wince');
+    },
+    // Promenade libre : marcher un peu, s'arrêter, picorer, gratter, regarder autour…
+    _wander:function(pet,dt){
+        var maxX=this._chantalActive?48:85;
+        if(this._eventMood==='scared'){ // il a peur : il reste sur place et guette de tous côtés
+            this._walkV=0;this._walking=false;this._rest-=dt;
+            if(this._rest<=0){this._rest=.5+Math.random()*1.6;this._turn(-this.walkDir);}
+            return;
         }
-        this._applyFlip(this.walkDir<0);
+        if(this.currentPetX>maxX+1&&this.walkTarget>maxX){this.walkTarget=22+Math.random()*(maxX-22);this._walking=true;}
+        if(this._walking){
+            if(this._advance(this.walkTarget,pet,dt)){
+                this._walking=false;this._rest=.6+Math.random()*1.8;
+                if(this._chantalActive)this._turn(1);
+            }
+            return;
+        }
+        if(this.actor.busy())return;
+        this._rest-=dt;if(this._rest>0)return;
+        var g=Math.random()<(this._chantalActive?.8:.5)?this._pickGesture(pet):null;
+        if(g){this.actor.play(g);this._rest=.5+Math.random()*1.8;return;}
+        // Nouvelle destination, assez loin pour faire plusieurs pas
+        var x;do{x=15+Math.random()*(maxX-15);}while(Math.abs(x-this.currentPetX)<10);
+        this.walkTarget=x;this._walking=true;
+    },
+    _pickGesture:function(pet){
+        if(this._moodState==='sick')return null;
+        if(this._moodState==='sad')return Math.random()<.4?'tilt':null;
+        if(this._chantalActive){this._turn(1);return ['tilt','tilt','flap','joy'][Math.floor(Math.random()*4)];}
+        var bag=['peck','peck','peck','scratch','scratch','tilt','tilt','shake','stretch','flap'];
+        if(pet.bonheur>70)bag.push('joy','flap');
+        if(pet.stade>=2){ // un coq chante, surtout au lever du jour
+            var h=(typeof Weather!=='undefined'&&Weather.getHour)?Weather.getHour():12;
+            bag.push('crow');if(h>=6&&h<9)bag.push('crow','crow','crow','crow');
+        }
+        return bag[Math.floor(Math.random()*bag.length)];
     },
 
     // ═══ COUNTDOWN — styled with label + timer ═══
@@ -228,8 +276,9 @@ var Renderer={
 
     // ═══ NOURRIR — big food pulsing + flies to beak ═══
     // ═══ Fly a small item from origin to pet, fade to 0 on arrival ═══
-    _flyItemToPet:function(emoji,rotate,startBottomPct){
-        var scene=this.els.scene;if(!scene)return;
+    // toBeak : vise le bec plutôt que le milieu du corps ; reaction : geste joué quand l'objet arrive
+    _flyItemToPet:function(emoji,rotate,startBottomPct,toBeak,reaction){
+        var scene=this.els.scene;if(!scene)return;var self=this;
         var pw=this.els.petWrapper;if(!pw)return;
         var sRect=scene.getBoundingClientRect();
         var pRect=pw.getBoundingClientRect();
@@ -239,6 +288,11 @@ var Renderer={
         // Target: center of pet
         var targetX=(pRect.left-sRect.left)+pRect.width/2;
         var targetY=(pRect.top-sRect.top)+pRect.height*0.4;
+        if(toBeak){
+            var m=this.actor.mouth(),sc=this._petScale();
+            targetX+=m.x*sc;targetY=(pRect.top-sRect.top)+pRect.height/2+m.y*sc;
+        }
+        if(reaction)setTimeout(function(){if(self._actionLock)self.actor.play(reaction);},1050);
         var dx=targetX-startX, dy=targetY-startY;
         var item=document.createElement('div');
         item.style.cssText='position:absolute;font-size:30px;z-index:8;pointer-events:none;left:'+startX+'px;top:'+startY+'px';
@@ -255,15 +309,15 @@ var Renderer={
     },
 
     petEatAnimation:function(foodEmoji,onEnd,seconds){
-        this._resetLocks();var self=this;this._actionLock=true;this._forceAnim('eating');
+        var self=this;this._beginAction('eating',50);
         seconds=seconds||10;
         var emoji=foodEmoji||'🌾';
         var big=document.createElement('div');big.className='big-food-anim';big.textContent=emoji;
         big.style.bottom='55%';big.style.top='auto';big.style.transform='translateX(-50%)';
         this.els.scene.appendChild(big);
-        var feedLoop=setInterval(function(){self._flyItemToPet(emoji,false);},1500);
+        var feedLoop=setInterval(function(){self._flyItemToPet(emoji,false,55,true,'bite');},1500);
         var timer=this._countdown(I18n.t('lbl_eating'),seconds,'#44cc66',function(){
-            clearInterval(feedLoop);big.remove();self._actionLock=false;self._forceAnim('idle');if(onEnd)onEnd();
+            clearInterval(feedLoop);big.remove();self._endAction();if(onEnd)onEnd();
         },3);
     },
 
@@ -272,42 +326,39 @@ var Renderer={
         this._actionLock=false;this._studyLock=false;this._showerLock=false;this._calinLock=false;
     },
     showStudyAnimation:function(onEnd){
-        this._resetLocks();
-        var self=this;this._actionLock=true;this._studyLock=true;this._forceAnim('idle');
-        // Book beside pet (not overlapping), pages facing pet
-        var bookSide=(this.currentPetX>50)?-18:18; // place book on the side with more room
-        var bookX=Math.max(8,Math.min(82,this.currentPetX+bookSide));
+        var self=this,bookX=55;
+        this._beginAction('reading',bookX);this._studyLock=true;
         var book=document.createElement('div');book.className='big-food-anim';book.textContent='📖';
-        book.style.top='auto';book.style.bottom='55%';book.style.left='55%';
-        // Flip book so open pages face the pet
-        var bookFlip=(bookX<this.currentPetX)?'':' scaleX(-1)';
-        book.style.transform='translateX(-50%)'+bookFlip;
+        book.style.top='auto';book.style.bottom='55%';book.style.left=bookX+'%';
+        // Pages ouvertes vers lui
+        book.style.transform='translateX(-50%)'+((bookX<this.currentPetX)?'':' scaleX(-1)');
         this.els.scene.appendChild(book);
-        // Pet faces the book
-        this._applyFlip(bookX<this.currentPetX);
         var loop=setInterval(function(){self._flyItemToPet('🧠',false);},1400);
         var timer=this._countdown(I18n.t('lbl_reading'),40,'#4a90d9',function(){
-            clearInterval(loop);book.remove();self._actionLock=false;self._studyLock=false;self._forceAnim('idle');if(onEnd)onEnd();
+            clearInterval(loop);book.remove();self._studyLock=false;self._endAction();if(onEnd)onEnd();
         },3);
     },
 
     // ═══ DOUCHE — 30s, showerhead above pet ═══
     showHeavyShower:function(onEnd){
-        this._resetLocks();var self=this;this._actionLock=true;this._showerLock=true;this._forceAnim('idle');
+        var self=this,drops=0;
+        this._beginAction();this._showerLock=true;
+        this._walkTo(50,function(){if(self._showerLock)self._setState('shower');}); // il va se placer sous le jet
         var big=document.createElement('div');big.className='big-food-anim';big.textContent='🚿';
         big.style.bottom='52%';big.style.top='auto';big.style.transform='translateX(-50%)';
         this.els.scene.appendChild(big);
-        var loop=setInterval(function(){self._flyItemToPet('💧',false);},450);
+        var loop=setInterval(function(){self._flyItemToPet('💧',false);if(++drops%13===0&&!self._goal)self.actor.play('shake');},450);
         var timer=this._countdown(I18n.t('lbl_washing'),30,'#3498db',function(){
-            clearInterval(loop);big.remove();self._actionLock=false;self._showerLock=false;self._forceAnim('idle');if(onEnd)onEnd();
+            clearInterval(loop);big.remove();self._showerLock=false;self._endAction();self.actor.play('shake');if(onEnd)onEnd();
         });
     },
 
     // ═══ BALAI — broom sweeps poops, they fade ═══
     showBigBroom:function(onEnd,poopCount){
-        this._resetLocks();var self=this;this._actionLock=true;
+        var self=this;
         // One broom per poop, placed ON each poop, fading progressively over the countdown
         var poops=this.els.poopContainer?Array.prototype.slice.call(this.els.poopContainer.querySelectorAll('.poop')):[];
+        this._beginAction(undefined,poops.length?parseFloat(poops[0].style.left)||50:50);
         var n=poopCount||poops.length||1;
         var dur=Math.max(3,n*2); // ~2s per poop
         var brooms=[];
@@ -326,20 +377,20 @@ var Renderer={
         var timer=this._countdown(I18n.t('lbl_cleaning'),dur,'#e8a020',function(){
             for(var b=0;b<brooms.length;b++)brooms[b].remove();
             for(var pp=0;pp<poops.length;pp++){if(poops[pp].parentNode)poops[pp].remove();}
-            self._actionLock=false;if(onEnd)onEnd();
+            self._endAction();if(onEnd)onEnd();
         });
     },
 
     // ═══ SERINGUE — 180°, flies to pet ═══
     showBigSyringe:function(onEnd,opts){
         opts=opts||{};
-        this._resetLocks();var self=this;this._actionLock=true;this._forceAnim('sick');
+        var self=this;this._beginAction('sick',50);
         var big=document.createElement('div');big.className='big-food-anim';big.textContent='💉';
         big.style.bottom='45%';big.style.top='auto';big.style.transform='translateX(-50%) rotate(180deg)';
         this.els.scene.appendChild(big);
-        var loop=setInterval(function(){self._flyItemToPet('💉',true,45);},1500);
+        var loop=setInterval(function(){self._flyItemToPet('💉',true,45,false,'wince');},1500);
         var dur=opts.duration||20;
-        var finish=function(){clearInterval(loop);if(big.parentNode)big.remove();self._actionLock=false;self._forceAnim('idle');if(onEnd)onEnd();};
+        var finish=function(){clearInterval(loop);if(big.parentNode)big.remove();self._endAction();if(onEnd)onEnd();};
         if(opts.noTimer){
             // Pas de compte à rebours propre (géré par l'appelant) — on s'arrête après dur secondes
             setTimeout(finish,dur*1000);
@@ -350,29 +401,29 @@ var Renderer={
 
     // ═══ BROSSAGE — big toothbrush, small ones fly to pet, 20s +20% ═══
     showToothbrush:function(onEnd){
-        this._resetLocks();var self=this;this._actionLock=true;this._forceAnim('idle');
+        var self=this;this._beginAction('brushing',50);
         var big=document.createElement('div');big.className='big-food-anim';big.textContent='🪥';
         big.style.bottom='55%';big.style.top='auto';big.style.transform='translateX(-50%)';
         this.els.scene.appendChild(big);
-        var loop=setInterval(function(){self._flyItemToPet('🪥',false,55);},1500);
+        var loop=setInterval(function(){self._flyItemToPet('🪥',false,55,true);},1500);
         var timer=this._countdown(I18n.t('lbl_brushing'),20,'#3498db',function(){
-            clearInterval(loop);big.remove();self._actionLock=false;self._forceAnim('idle');if(onEnd)onEnd();
+            clearInterval(loop);big.remove();self._endAction();if(onEnd)onEnd();
         },3);
     },
 
-    // ═══ CALINER — hen static left, pet locked, countdown ═══
+    // ═══ CALINER — la poule arrive par la gauche, ils se blottissent, puis elle repart ═══
     showHenVisit:function(henSprite,petSize,onAmourEnd,henBottom){
-        var w=document.getElementById('hen-wrapper'),img=document.getElementById('hen-sprite');
-        img.src=henSprite;img.style.width=(petSize||120)+'px';img.style.height=(petSize||120)+'px';
+        var w=document.getElementById('hen-wrapper'),img=document.getElementById('hen-sprite'),self=this,hen=this.henActor;
+        var W=this.els.scene.clientWidth||360,sz=Math.round((petSize||120)*this._petScale()),away=-Math.round(sz*1.2+20);
+        img.src=henSprite;hen.setSrc(henSprite);img.style.width=sz+'px';img.style.height=sz+'px';
         w.style.left='3%';w.style.bottom=(henBottom!==undefined?henBottom:10)+'%';w.style.position='absolute';
         w.style.transition='none';
         w.classList.remove('hidden');
-        // Lock pet — push right
-        var self=this;
-        var safePetX=Math.max(45,this.currentPetX); // Strong exclusion: pet stays right half
-        this.currentPetX=safePetX;this.walkTarget=Math.max(55,safePetX); // Walk target also stays right
-        this.els.petWrapper.style.left=safePetX+'%';
-        this._calinLock=true;
+        hen.setState('idle');
+        hen.stroll(w,away,0,sz*.45,function(){hen.look(1);hen.setState('cuddle');});
+        // Francis vient se placer juste à côté d'elle, tourné vers elle
+        this._calinLock=true;this._walking=false;
+        this._walkTo((.03*W+sz*1.12)/W*100,function(){if(self._calinLock){self._turn(-1);self._setState('cuddle');}});
         var heartLoop=setInterval(function(){
             var hrt=document.createElement('div');hrt.className='float-item';
             hrt.textContent=['💕','❤️','💗','💖'][Math.floor(Math.random()*4)];
@@ -382,16 +433,17 @@ var Renderer={
             self.els.sceneItems.appendChild(hrt);setTimeout(function(){hrt.remove();},1500);
         },800);
         var timer=this._countdown(I18n.t('lbl_intimate'),60,'#e84393',function(){
-            clearInterval(heartLoop);w.classList.add('hidden');self._calinLock=false;
+            clearInterval(heartLoop);self._calinLock=false;
+            hen.setState('idle');hen.stroll(w,0,away,sz*.45,function(){w.classList.add('hidden');});
+            if(!self._actionLock){self._endAction();self._rest=2.5;self.actor.play('joy');}
             if(onAmourEnd)onAmourEnd();
         });
     },
 
     // ═══ DORMIR — 10s with Zzz, gauge at end ═══
     showSleepAnimation:function(onEnd,seconds){
-        this._resetLocks();var self=this;this._actionLock=true;
+        var self=this;this._beginAction('sleeping');
         seconds=seconds||10;
-        this._forceAnim('sleeping');
         this._sleepZLoop=setInterval(function(){
             var z=document.createElement('div');z.className='zzz';z.textContent='Z';
             z.style.left=(self.currentPetX+5+Math.random()*5)+'%';z.style.top=(35+Math.random()*10)+'%';
@@ -399,7 +451,7 @@ var Renderer={
             self.els.sceneItems.appendChild(z);setTimeout(function(){z.remove();},2000);
         },800);
         this._sleepTimer=this._countdown(I18n.t('lbl_sleeping'),seconds,'#9b59b6',function(){
-            clearInterval(self._sleepZLoop);self._sleepZLoop=null;self._actionLock=false;self._forceAnim('idle');if(onEnd)onEnd();
+            clearInterval(self._sleepZLoop);self._sleepZLoop=null;self._endAction();if(onEnd)onEnd();
         });
     },
     stopSleepAnimation:function(){
@@ -407,10 +459,10 @@ var Renderer={
         if(this._sleepTimer){if(this._sleepTimer.interval)clearInterval(this._sleepTimer.interval);if(this._sleepTimer.el)this._sleepTimer.el.remove();this._sleepTimer=null;}
         // Remove lingering zzz
         if(this.els.sceneItems){var zs=this.els.sceneItems.querySelectorAll('.zzz');for(var i=0;i<zs.length;i++)zs[i].remove();}
-        this._actionLock=false;this._forceAnim('idle');
+        this._endAction();this._rest=3;
     },
 
-    petHappyAnimation:function(){this._forceAnim('happy');var s=this;setTimeout(function(){s._forceAnim('idle');},1200);},
+    petHappyAnimation:function(){this._walking=false;this._rest=2;this.actor.play('joy');},
     showEmotion:function(e,d){this.els.emotionIcon.textContent=e;this.els.emotionBubble.classList.remove('hidden');var s=this;setTimeout(function(){s.els.emotionBubble.classList.add('hidden');},d||1500);},
     showSpeech:function(t){
         var b=this.els.speechBubble,tx=this.els.speechText;
@@ -422,6 +474,7 @@ var Renderer={
         b.style.bottom='42%';
         b.style.transform='translateX(-50%)';
         b.classList.remove('hidden');
+        this.actor.talk(2);
         var s=this;clearTimeout(this._speechT);
         this._speechT=setTimeout(function(){b.classList.add('hidden');},3000);
     },
@@ -465,6 +518,9 @@ var Renderer={
         if(newEl)newEl.innerHTML=n.sprite?'<img src="'+n.sprite+'" alt="">':n.emoji;
         document.getElementById('evo-desc').textContent=Engine.tName(n);
         document.getElementById('evolution-screen').classList.remove('hidden');
+        var oldImg=oldEl&&oldEl.querySelector('img'),newImg=newEl&&newEl.querySelector('img');
+        if(oldImg)Puppet.attach(oldImg,true);
+        if(newImg){var star=Puppet.attach(newImg,true);star.auto=['joy','flap','joy','crow'];star.nextGest=.6;}
         this.launchFireworks();
     },
     launchFireworks:function(){
@@ -505,11 +561,11 @@ var Renderer={
     clearEventArtifacts:function(){
         var scene=document.getElementById('scene');
         if(scene){
-            var sel=['.evt-tmp','.evt-fox','.evt-siren','.evt-storm-dark','.evt-rain-overlay','.evt-hunter','.evt-chantal','#evt-countdown','#evt-storm-band','.evt-covid-alarm'];
+            var sel=['.evt-tmp','.evt-fox','.evt-fuite','.evt-siren','.evt-storm-dark','.evt-rain-overlay','.evt-hunter','.evt-chantal','#evt-countdown','#evt-storm-band','.evt-covid-alarm'];
             for(var i=0;i<sel.length;i++){var els=scene.querySelectorAll(sel[i]);for(var j=0;j<els.length;j++)els[j].remove();}
         }
         var pw=document.getElementById('pet-wrapper');if(pw)pw.style.visibility='visible';
-        this._chantalActive=false;
+        this._chantalActive=false;this.setEventMood(null);
         try{if(typeof Weather!=='undefined'&&Weather._forceRain)Weather._forceRain(false);}catch(e){}
         try{if(typeof App!=='undefined'&&App._rainAudio)App._rainAudio.pause();}catch(e){}
         try{if(typeof App!=='undefined'&&App._alarmAudio){App._alarmAudio.pause();App._alarmAudio.currentTime=0;}}catch(e){}

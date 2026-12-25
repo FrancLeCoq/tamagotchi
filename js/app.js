@@ -352,7 +352,7 @@ var App={
         touch.addEventListener('touchend',function(e){
             if(!self.pet||self.pet.estMort||self.paused)return;
             var cx=e.changedTouches[0].clientX,cy=e.changedTouches[0].clientY;
-            if(self.isSwiping&&self._nearPet(self.touchStartX,self.touchStartY)){Engine.caress(self.pet);Features.trackQuest(self.pet,'caress',1);Renderer.showHeartAt(cx,cy-20);Renderer.toast('💕');Renderer.update(self.pet);Storage.save(self.pet);}
+            if(self.isSwiping&&self._nearPet(self.touchStartX,self.touchStartY)){Engine.caress(self.pet);Renderer.petCaress();Features.trackQuest(self.pet,'caress',1);Renderer.showHeartAt(cx,cy-20);Renderer.toast('💕');Renderer.update(self.pet);Storage.save(self.pet);}
             else if(!self.isSwiping&&self._nearPet(cx,cy)){Engine.petClick(self.pet);Renderer.petPulse();Renderer.showCoinAt(cx-10,cy-20);Renderer.update(self.pet);Storage.save(self.pet);}
         });
         touch.addEventListener('click',function(e){if(!self.pet||self.pet.estMort||self.paused||'ontouchstart' in window)return;if(self._nearPet(e.clientX,e.clientY)){Engine.petClick(self.pet);Renderer.petPulse();Renderer.showCoinAt(e.clientX-10,e.clientY-20);Renderer.update(self.pet);Storage.save(self.pet);}});
@@ -388,6 +388,7 @@ var App={
         var self=this;
         if(typeof Features!=='undefined'&&Features._clearTmp)Features._clearTmp();
         if(typeof Renderer!=='undefined'&&Renderer.clearEventArtifacts)Renderer.clearEventArtifacts();
+        Renderer.stopSleepAnimation(); // sinon le nouveau poussin hérite de la sieste de l'ancien
         this.pet=Engine.createPet('Francis');this._deathShown=false;Storage.save(this.pet);
         this.playBirthVideo(function(){
             self.showGame();Renderer.sceneNotif(I18n.t('born_notif'));
@@ -478,12 +479,18 @@ var App={
     },
     startLoops:function(){this.stopLoops();var self=this;
         this.gameLoop=setInterval(function(){self.gameTick();},5000);
-        this.moveLoop=setInterval(function(){if(self.pet&&!self.pet.estMort&&!self.paused)Renderer.tickMovement(self.pet);},50);
+        // Déplacements calés sur l'affichage de l'écran (et non sur un minuteur) : pas d'à-coups
+        var prev=performance.now();
+        (function move(){
+            self.moveLoop=requestAnimationFrame(move);
+            var now=performance.now(),dt=Math.min(.1,(now-prev)/1000);prev=now;
+            if(self.pet&&!self.pet.estMort&&!self.paused)Renderer.tickMovement(self.pet,dt);
+        })();
         this.saveInterval=setInterval(function(){Storage.save(self.pet);},60000);
         this.speechInterval=setInterval(function(){if(self.pet&&!self.pet.estMort&&!self.pet.isSleeping&&!self.paused&&Math.random()<.4){var m=Engine.getMood(self.pet);if(m!=='ok')Renderer.showSpeech(Engine.getDialogue(self.pet));}},12000);
         this.sleepZInterval=setInterval(function(){if(self.pet&&self.pet.isSleeping&&!self.paused)Renderer.showSleepZ();},1500);
     },
-    stopLoops:function(){clearInterval(this.gameLoop);clearInterval(this.moveLoop);clearInterval(this.saveInterval);clearInterval(this.speechInterval);clearInterval(this.sleepZInterval);},
+    stopLoops:function(){clearInterval(this.gameLoop);cancelAnimationFrame(this.moveLoop);clearInterval(this.saveInterval);clearInterval(this.speechInterval);clearInterval(this.sleepZInterval);},
 
     togglePause:function(){
         this.setPause(!this.paused);
@@ -848,7 +855,7 @@ var App={
         list.querySelectorAll('[data-housing]').forEach(function(el){el.addEventListener('click',function(){var idx=+el.dataset.housing;if(idx===self.pet.housingLevel+1){var r=Engine.upgradeHousing(self.pet);Renderer.toast(r.msg);if(r.ok){Weather.lastBuildingState=null;Storage.save(self.pet);Renderer.update(self.pet);self.openHousing();}}});});
         document.getElementById('housing-screen').classList.remove('hidden');
     },
-    openFarm:function(){if(!this.pet)return;Farm.open(this.pet);this.bindFarmButtons();clearInterval(this.farmWalkLoop);var el=document.getElementById('farm-francis'),img=document.getElementById('farm-francis-img');if(el&&img&&this.pet){img.src=Engine.STAGES[this.pet.stade].sprite;/* Francis FIXED: 5% from left, 50% from bottom — never overlaps hens */el.style.left='5%';el.style.bottom='50%';el.style.top='auto';}},
+    openFarm:function(){if(!this.pet)return;Farm.open(this.pet);this.bindFarmButtons();clearInterval(this.farmWalkLoop);var el=document.getElementById('farm-francis'),img=document.getElementById('farm-francis-img');if(el&&img&&this.pet){var sp=Engine.STAGES[this.pet.stade].sprite;img.src=sp;Renderer.farmActor.setSrc(sp);/* Francis FIXED: 5% from left, 50% from bottom — never overlaps hens */el.style.left='5%';el.style.bottom='50%';el.style.top='auto';}},
     bindFarmButtons:function(){var self=this;['btn-farm-buy','btn-farm-feed','btn-farm-clean'].forEach(function(id){var o=document.getElementById(id);if(!o)return;var n=o.cloneNode(true);o.parentNode.replaceChild(n,o);});
     document.getElementById('btn-farm-buy').addEventListener('click',function(){var r=Farm.buyHen(self.pet);Renderer.toast(r.msg);if(r.ok){Farm.addHenToScene();Farm.renderUI(self.pet);Storage.save(self.pet);Renderer.update(self.pet);}});
     document.getElementById('btn-farm-feed').addEventListener('click',function(){var r=Farm.feedEnclosure(self.pet);Renderer.toast(r.msg);if(r.ok){Farm.showFeedAnimation('🌾');Farm.renderUI(self.pet);}Storage.save(self.pet);});
