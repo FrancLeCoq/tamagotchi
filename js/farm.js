@@ -1,7 +1,8 @@
 var Farm = {
     HEN_COST:50, MAX_HENS:20, DEPLETION_RATE:3,
     canvas:null, ctx:null, hens:[], animFrame:null, isOpen:false,
-    henImg:null, bgDayImg:null, bgNightImg:null,
+    W:0, H:0, DPR:1, // taille de la scène en pixels CSS ; le canvas, lui, suit la densité de l'écran
+    bgDayImg:null, bgNightImg:null,
 
     ensureData:function(pet){
         if(!pet.farm) pet.farm={hens:0,feedLevel:100,cleanLevel:100,lastUpdate:Date.now(),deadRecent:0,totalEggs:0,farmPoops:0,pendingEggs:0,eggAccum:0};
@@ -39,8 +40,8 @@ var Farm = {
             var rect=self.canvas?self.canvas.getBoundingClientRect():null;
             var sk=document.createElement('div');
             sk.textContent='☠️';
-            var leftPct=self.canvas?(d.x/self.canvas.width*100):50;
-            var topPct=self.canvas?(d.y/self.canvas.height*100):50;
+            var leftPct=self.canvas?(d.x/self.W*100):50;
+            var topPct=self.canvas?(d.y/self.H*100):50;
             sk.style.cssText='position:absolute;left:'+leftPct+'%;top:'+topPct+'%;font-size:32px;z-index:31;pointer-events:none;transform:translate(-50%,-50%)';
             scene.appendChild(sk);
             if(sk.animate){
@@ -176,7 +177,7 @@ var Farm = {
         document.getElementById('farm-screen').classList.remove('hidden');
 
         // Preload images
-        this.henImg=new Image();this.henImg.src='assets/sprites/poule_enclos.png';
+        Puppet.preload('assets/sprites/poule_enclos.png');
         
 
         // Setup canvas after a frame so DOM is ready
@@ -186,12 +187,14 @@ var Farm = {
             if(!self.canvas) return;
             self.ctx=self.canvas.getContext('2d');
             var container=document.getElementById('farm-scene');
-            self.canvas.width=container.offsetWidth;
-            self.canvas.height=container.offsetHeight;
+            self.W=container.offsetWidth;self.H=container.offsetHeight;
+            self.DPR=Math.min(2,window.devicePixelRatio||1);
+            self.canvas.width=Math.round(self.W*self.DPR);
+            self.canvas.height=Math.round(self.H*self.DPR);
             self.initHens(farm.hens);
             self.renderUI(pet);
             if(farm.deadRecent>0) self.showDeathNotice(farm.deadRecent);
-            self.animate();
+            self._lastFrame=0;self.animate();
         });
     },
 
@@ -201,84 +204,91 @@ var Farm = {
         document.getElementById('farm-screen').classList.add('hidden');
     },
 
+    // Une poule : x,y = coin haut-gauche de sa case ; ses pattes touchent le bas de la case
+    _newHen:function(x,y,flip){
+        var a=new Puppet.Actor('poule_enclos');
+        a.tempo=.85+Math.random()*.4;a.look(flip?-1:1);a.face=a.facing;
+        return {a:a,x:x,y:y,targetX:x,targetY:y,v:0,speed:15+Math.random()*16,state:'idle',stateTimer:Math.random()*3};
+    },
+    _henSize:function(){return (typeof App!=='undefined'&&App._isDesktop)?52.5*1.15:52.5;}, // +15% sur PC uniquement
+    _henTarget:function(h){
+        h.targetX=this.W*0.28+Math.random()*(this.W*0.65);
+        h.targetY=this.H*0.52+Math.random()*(this.H*0.40);
+        h.state='walking';h.stateTimer=12;
+    },
     initHens:function(count){
         this.hens=[];
         if(!this.canvas) return;
-        for(var i=0;i<count;i++){
-            this.hens.push({
-                x:30+Math.random()*(this.canvas.width-80),
-                y:this.canvas.height*0.54+Math.random()*(this.canvas.height*0.34),
-                targetX:this.canvas.width*0.28+Math.random()*(this.canvas.width*0.65),
-                targetY:this.canvas.height*0.52+Math.random()*(this.canvas.height*0.40),
-                speed:0.3+Math.random()*0.5, flipX:Math.random()>0.5,
-                state:'idle', stateTimer:Math.random()*200, bob:Math.random()*Math.PI*2
-            });
-        }
+        for(var i=0;i<count;i++)this.hens.push(this._newHen(30+Math.random()*(this.W-80),this.H*0.54+Math.random()*(this.H*0.34),Math.random()>.5));
     },
 
-    updateHens:function(){
+    updateHens:function(dt){
         if(!this.canvas)return;
-        var sz=52.5;if(typeof App!=='undefined'&&App._isDesktop)sz=52.5*1.15;
+        var sz=this._henSize(),i,h,n=this.hens.length;
         // Bornes pour garder les poules ENTIÈREMENT visibles dans l'enclos (sur l'herbe)
-        var minX=4,maxX=this.canvas.width-sz-4;
-        var minY=this.canvas.height*0.50,maxY=this.canvas.height-sz-4;
-        // Distance mini adaptée au nombre de poules pour qu'elles tiennent toutes à l'écran
-        var minDist=this.hens.length>12?52:(this.hens.length>8?64:78);
-        // Collision avoidance: keep minimum distance between hens
-        for(var a=0;a<this.hens.length;a++){
-            for(var b=a+1;b<this.hens.length;b++){
-                var dx=this.hens[a].x-this.hens[b].x,dy=this.hens[a].y-this.hens[b].y;
+        var minX=4,maxX=this.W-sz-4;
+        var minY=this.H*0.50,maxY=this.H-sz-4;
+        for(i=0;i<n;i++){h=this.hens[i];h.px=h.x;h.py=h.y;}
+        // Les poules s'écartent en douceur. En profondeur (y) elles peuvent être plus proches : l'une passe devant l'autre.
+        var minDist=n>12?38:(n>8?46:56),ease=Math.min(1,dt*3);
+        for(var a=0;a<n;a++){
+            for(var b=a+1;b<n;b++){
+                var A=this.hens[a],C=this.hens[b],dx=A.x-C.x,dy=(A.y-C.y)*1.8;
                 var dist=Math.sqrt(dx*dx+dy*dy);
                 if(dist<minDist&&dist>0){
-                    var push=(minDist-dist)/2;
-                    var nx=dx/dist,ny=dy/dist;
-                    this.hens[a].x+=nx*push;this.hens[a].y+=ny*push;
-                    this.hens[b].x-=nx*push;this.hens[b].y-=ny*push;
+                    var push=(minDist-dist)/2*ease;
+                    A.x+=dx/dist*push;A.y+=dy/dist*push/1.8;
+                    C.x-=dx/dist*push;C.y-=dy/dist*push/1.8;
                 }
             }
         }
-        for(var i=0;i<this.hens.length;i++){
-            var h=this.hens[i];
-            h.stateTimer--;
-            if(h.stateTimer<=0){
+        for(i=0;i<n;i++){
+            h=this.hens[i];
+            h.stateTimer-=dt;
+            if(h.stateTimer<=0&&!h.a.busy()){
                 var r=Math.random();
-                if(r<0.4){
-                    h.state='walking';
-                    h.targetX=this.canvas.width*0.28+Math.random()*(this.canvas.width*0.65);
-                    h.targetY=this.canvas.height*0.52+Math.random()*(this.canvas.height*0.40);
-                    h.stateTimer=100+Math.random()*200;
-                } else if(r<0.7){h.state='pecking';h.stateTimer=30+Math.random()*60;}
-                else {h.state='idle';h.stateTimer=50+Math.random()*150;}
+                if(r<.42)this._henTarget(h);
+                else{
+                    h.state='idle';h.stateTimer=.4+Math.random()*2;
+                    if(r<.85)h.a.play(['peck','peck','peck','peck','scratch','scratch','tilt','tilt','shake','stretch','flap'][Math.floor(Math.random()*11)]);
+                }
             }
             if(h.state==='walking'){
-                var dx2=h.targetX-h.x,dy2=h.targetY-h.y;
-                var dist2=Math.sqrt(dx2*dx2+dy2*dy2);
-                if(dist2>2){h.x+=(dx2/dist2)*h.speed;h.y+=(dy2/dist2)*h.speed;h.flipX=dx2<0;}
-                else {h.state='idle';h.stateTimer=50+Math.random()*100;}
-            }
+                var dx2=h.targetX-h.x,dy2=h.targetY-h.y,left=Math.sqrt(dx2*dx2+dy2*dy2);
+                if(left<1.5){h.state='idle';h.v=0;h.stateTimer=.2+Math.random()*1.5;}
+                else{
+                    if(Math.abs(dx2)>3&&h.a.facing!==(dx2<0?-1:1)){h.a.look(dx2);h.v=0;}
+                    // accélère au départ, ralentit à l'arrivée
+                    var want=Math.min(h.speed,Math.sqrt(3.2*h.speed*left)+3);
+                    h.v+=Math.max(-4*h.speed*dt,Math.min(2.6*h.speed*dt,want-h.v));
+                    var d=Math.min(left,h.v*dt);h.x+=dx2/left*d;h.y+=dy2/left*d;
+                }
+            }else h.v=0;
             // Clamp : aucune poule ne sort de l'enclos (sinon elles deviennent invisibles).
             // On autorise une entrée par la gauche (x négatif) tant que la poule "marche" vers sa cible.
             var leftLimit=(h.state==='walking'&&h.x<minX&&h.targetX>h.x)?-60:minX;
             if(h.x<leftLimit)h.x=leftLimit;if(h.x>maxX)h.x=maxX;
             if(h.y<minY)h.y=minY;if(h.y>maxY)h.y=maxY;
+            // Les pattes suivent le chemin réellement parcouru, même quand une voisine la pousse
+            var mx=h.x-h.px,my=h.y-h.py;
+            h.a.walk(Math.sqrt(mx*mx+my*my)/this._henScale(h));
+            h.a.update(dt);
         }
+    },
+    // Échelle du dessin : un peu plus petite au fond de l'enclos qu'au premier plan
+    _henScale:function(h){
+        var depth=Math.max(0,Math.min(1,(h.y/this.H-.5)/.4));
+        return this._henSize()/52.5*(.092+.02*depth);
     },
 
     drawHens:function(){
-        if(!this.henImg||!this.henImg.complete) return;
-        var t=Date.now()/1000;
-        for(var i=0;i<this.hens.length;i++){
-            var h=this.hens[i];
-            var bobY=h.state==='pecking'?Math.sin(t*8+h.bob)*4:Math.sin(t*2+h.bob)*1.5;
-            var walkBob=h.state==='walking'?Math.sin(t*6+h.bob)*2:0;
-            var sz=52.5; // poules réduites de 25% (70 -> 52.5) ; ne concerne pas le coq principal
-            if(typeof App!=='undefined'&&App._isDesktop)sz=52.5*1.15; // +15% sur PC uniquement
-            this.ctx.save();
-            this.ctx.translate(h.x+sz/2,h.y+sz/2);
-            if(h.flipX) this.ctx.scale(-1,1);
-            this.ctx.drawImage(this.henImg,-sz/2,-sz/2+bobY+walkBob,sz,sz);
-            this.ctx.restore();
+        var sz=this._henSize(),list=[],D=this.DPR;
+        var hens=this.hens.slice().sort(function(a,b){return a.y-b.y;}); // les plus proches par-dessus
+        for(var i=0;i<hens.length;i++){
+            var h=hens[i];
+            list.push({a:h.a,ctx:this.ctx,x:(h.x+sz/2)*D,y:(h.y+sz)*D,k:this._henScale(h)*D});
         }
+        Puppet.paint(list);
     },
 
     animate:function(){
@@ -291,10 +301,11 @@ var Farm = {
             var poopTarget=Math.max(0,Math.floor((100-(farm.cleanLevel||0))/10));
             farm.farmPoops=poopTarget;
         }
+        var now=performance.now(),dt=this._lastFrame?Math.min(.05,(now-this._lastFrame)/1000):.016;this._lastFrame=now;
         var isDay=Weather.getBri()>0.5;
         this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
         if(!isDay){this.ctx.fillStyle='rgba(10,10,40,0.35)';this.ctx.fillRect(0,0,this.canvas.width,this.canvas.height);}
-        this.updateHens();
+        this.updateHens(dt);
         this.drawHens();
         this.drawFarmPoops();
         var self=this;
@@ -330,16 +341,12 @@ var Farm = {
 
     addHenToScene:function(){
         if(!this.canvas) return;
-        this.hens.push({
-            x:-40, y:this.canvas.height*0.56+Math.random()*(this.canvas.height*0.36),
-            targetX:this.canvas.width*0.28+Math.random()*(this.canvas.width*0.65),
-            targetY:this.canvas.height*0.52+Math.random()*(this.canvas.height*0.40),
-            speed:0.5+Math.random()*0.5, flipX:false,
-            state:'walking', stateTimer:200, bob:Math.random()*Math.PI*2
-        });
+        var h=this._newHen(-40,this.H*0.56+Math.random()*(this.H*0.36),false);
+        this._henTarget(h);h.speed=30; // elle entre d'un bon pas
+        this.hens.push(h);
     },
 
-    showFeedAnimation:function(foodEmoji){
+        showFeedAnimation:function(foodEmoji){
         var scene=document.getElementById('farm-scene');if(!scene)return;
         var self=this;
         // Big corn at center (40% from bottom), pulsing
@@ -354,11 +361,13 @@ var Farm = {
             // Target an actual hen position (or random if none)
             var tx,ty;
             if(self.hens&&self.hens.length&&self.canvas){
-                var h=self.hens[Math.floor(Math.random()*self.hens.length)];
-                tx=h.x;ty=h.y;
-            }else{tx=self.canvas?self.canvas.width*(0.3+Math.random()*0.6):200;ty=self.canvas?self.canvas.height*(0.5+Math.random()*0.3):200;}
+                var h=self.hens[Math.floor(Math.random()*self.hens.length)],sz=self._henSize();
+                tx=h.x+sz/2+(h.a.facing*sz*.35)-14;ty=h.y+sz*.75-14; // au sol, juste devant elle
+                h.state='idle';h.stateTimer=3.2; // elle s'arrête, regarde le grain arriver puis le picore
+                setTimeout(function(){if(self.isOpen)h.a.play('peck');},1150);
+            }else{tx=self.canvas?self.W*(0.3+Math.random()*0.6):200;ty=self.canvas?self.H*(0.5+Math.random()*0.3):200;}
             var item=document.createElement('div');
-            var startX=self.canvas?self.canvas.width/2:200,startY=self.canvas?self.canvas.height*0.25:150;
+            var startX=self.canvas?self.W/2:200,startY=self.canvas?self.H*0.25:150;
             var dx=tx-startX,dy=ty-startY;
             item.style.cssText='position:absolute;font-size:28px;z-index:11;pointer-events:none;left:'+startX+'px;top:'+startY+'px';
             item.textContent='🌽';
