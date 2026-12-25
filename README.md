@@ -103,6 +103,7 @@ francis-le-coq/
 │   ├── weather_imgs.js     # Weather sprite data
 │   ├── farm.js             # Enclosure / hens / eggs
 │   ├── minigames.js        # Mini-games
+│   ├── foxes.js            # Fox pack of the fox event (circling, stalking, pouncing, fleeing)
 │   ├── features.js         # Events, daily quests, journal
 │   └── app.js              # Main controller
 ├── assets/
