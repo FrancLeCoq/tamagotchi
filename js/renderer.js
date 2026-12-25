@@ -183,6 +183,11 @@ var Renderer={
         a.walk(d/((a.k||.25)*sc)); // les pattes suivent la distance réellement parcourue
         return false;
     },
+    // Un renard lui saute dessus : il fait face et sursaute
+    startled:function(dx){
+        if(this._actionLock||this._asleep)return;
+        this._turn(dx);this._rest=1.3;this.actor.play(Math.random()<.5?'flap':'wince');
+    },
     // Promenade libre : marcher un peu, s'arrêter, picorer, gratter, regarder autour…
     _wander:function(pet,dt){
         var maxX=this._chantalActive?48:85;
@@ -556,7 +561,7 @@ var Renderer={
     clearEventArtifacts:function(){
         var scene=document.getElementById('scene');
         if(scene){
-            var sel=['.evt-tmp','.evt-fox','.evt-siren','.evt-storm-dark','.evt-rain-overlay','.evt-hunter','.evt-chantal','#evt-countdown','#evt-storm-band','.evt-covid-alarm'];
+            var sel=['.evt-tmp','.evt-fox','.evt-fuite','.evt-siren','.evt-storm-dark','.evt-rain-overlay','.evt-hunter','.evt-chantal','#evt-countdown','#evt-storm-band','.evt-covid-alarm'];
             for(var i=0;i<sel.length;i++){var els=scene.querySelectorAll(sel[i]);for(var j=0;j<els.length;j++)els[j].remove();}
         }
         var pw=document.getElementById('pet-wrapper');if(pw)pw.style.visibility='visible';

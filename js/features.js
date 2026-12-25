@@ -112,42 +112,7 @@ var Features = {
     _animRenard:function(scene){
         if(!scene)return;
         var siren=document.createElement('div');siren.className='evt-siren';siren.id='evt-siren';scene.appendChild(siren);
-        // Du fond vers le premier plan : les plus proches passent devant
-        for(var i=0;i<14;i++)this._spawnFox(scene,(i+Math.random())/14);
-    },
-    // Un renard : il déboule d'un côté, s'arrête, regarde autour de lui, repart… jusqu'à être chassé
-    // depth : 0 = au fond, 1 = au premier plan
-    _spawnFox:function(scene,depth){
-        var W=scene.clientWidth||360;
-        var w=62+depth*58,fromLeft=Math.random()<.5;
-        var fox=Puppet.create('assets/events/renards.png'),a=fox.actor;
-        fox.className='evt-fox evt-tmp';
-        fox.style.cssText='position:absolute;left:0;width:'+w+'px;z-index:232;pointer-events:none;bottom:'+(34-depth*36)+'%';
-        a.tempo=1.2;
-        scene.appendChild(fox);
-        function run(x0){
-            var x=Math.random()*(W-w),speed=W*(.3+Math.random()*.3);
-            if(Math.abs(x-x0)<W*.18)x=x0<W/2?W-w-Math.random()*30:Math.random()*30;
-            a.stroll(fox,x0,x,speed,function(){
-                a.play(Math.random()<.5?'tilt':'peck'); // il observe ou renifle le sol
-                fox._wait=setTimeout(function(){if(fox.parentNode&&!fox._fleeing)run(x);},300+Math.random()*1300);
-            });
-        }
-        fox.style.transform='translateX('+(fromLeft?-w*1.5:W+w*.5)+'px)';
-        fox._wait=setTimeout(function(){if(fox.parentNode&&!fox._fleeing)run(fromLeft?-w*1.5:W+w*.5);},Math.random()*2200);
-    },
-    // Les renards détalent vers le bord le plus proche
-    _foxesFlee:function(){
-        var scene=document.getElementById('scene');if(!scene)return;
-        var W=scene.clientWidth||360,list=scene.querySelectorAll('.evt-fox');
-        for(var i=0;i<list.length;i++)(function(fox){
-            var a=fox.actor,m=a.mover,w=fox.offsetWidth,x=m?m.x:parseFloat((/translateX\((-?[\d.]+)/.exec(fox.style.transform)||[0,0])[1]);
-            fox._fleeing=true;clearTimeout(fox._wait);
-            fox.classList.remove('evt-fox','evt-tmp'); // ne pas les effacer avec le reste du décor
-            function gone(){if(fox.parentNode)fox.remove();}
-            fox._wait=setTimeout(function(){a.stroll(fox,x,x+w/2<W/2?-w*1.6:W+w*.6,W*.95,gone);},Math.random()*500);
-            setTimeout(gone,4000);
-        })(list[i]);
+        Foxes.start(scene); // la meute (js/foxes.js)
     },
     // Génère des tornades mobiles (sans rotation) sur tout l'écran, pour durationMs
     _spawnTornadoes:function(scene,count,durationMs){
@@ -239,7 +204,7 @@ var Features = {
         var scene=document.getElementById('scene');if(!scene)return;
         var self=this;
         // Les renards s'enfuient à l'arrivée du chasseur
-        this._foxesFlee();
+        Foxes.flee();
         this._clearTmp();
         var s=document.getElementById('evt-siren');if(s)s.remove();
         var W=scene.clientWidth||360,hw=scene.clientHeight*.8*467/700; // 467×700 : taille de l'image

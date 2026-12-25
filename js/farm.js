@@ -175,6 +175,7 @@ var Farm = {
         var farm=this.ensureData(pet);
         this.update(pet);
         document.getElementById('farm-screen').classList.remove('hidden');
+        Puppet.focus(document.getElementById('farm-screen'));
 
         // Preload images
         Puppet.preload('assets/sprites/poule_enclos.png');

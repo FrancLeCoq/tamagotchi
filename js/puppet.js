@@ -46,7 +46,7 @@ var Puppet=(function(){
 
     function weights(r,x,y){
         var lim=1;
-        if(r.split){var bx=r.split[0]+(r.split[2]-r.split[0])*ss(r.split[1]-12,r.split[1]+12,y);lim=ss(bx-11,bx+6,x);}
+        if(r.split){var bx=r.split[0]+(r.split[2]-r.split[0])*ss(r.split[1]-12,r.split[1]+12,y);lim=ss(bx-11,bx+6,x);if(r.split[3])lim=Math.max(lim,ss(r.split[3]+10,r.split[3]-10,y));}
         var head=r.neck?ss(r.neck[2],r.neck[3],y)*lim:0,tail=0,wing=0,coin=0,d;
         if(r.tail){
             tail=ss(0,r.tail[4],(x-r.tail[0])*r.tail[2]+(y-r.tail[1])*r.tail[3]);
@@ -156,7 +156,7 @@ var Puppet=(function(){
         if(!r.legs.length){hx=(r.box[0]+r.box[2])/2;hy=r.box[3]*.6;}
         r.px=hx;r.py=hy; // pivot du bassin
         r.stride=(r.stride||(r.kind==='quad'?66:(human?66:98)))*(r.stride?1:r.u);
-        r.view=[r.w/2-(r.w/2+130*r.u),r.box[1]-150*r.u,r.w/2+(r.w/2+130*r.u),r.box[3]+22*r.u];
+        r.view=[r.w/2-(r.w/2+165*r.u),r.box[1]-150*r.u,r.w/2+(r.w/2+165*r.u),r.box[3]+22*r.u];
         r.img=new Image();
         r.img.onload=function(){r.ready=true;};
         r.img.src=r.src;
@@ -251,6 +251,8 @@ var Puppet=(function(){
             var s=Math.sin(t*1.7);
             p.br+=w*(.055+.035*s);p.hr+=w*(.08+.05*Math.sin(t*1.7-.6));p.hx+=w*(8+4*s);p.bx+=w*5*s;p.wr+=w*.06*s;p.tr+=w*.06*Math.sin(t*5);lidTo(p,ss(-.75,-.35,Math.sin(t*.83))*1.7-.9,w);
         },
+        // Renard à l'affût : ventre bas, tête en avant, bout de la queue nerveux
+        stalk:function(p,t,w){p.by+=w*15;p.bsy-=w*.03;p.br+=w*.03;p.hy+=w*22;p.hx+=w*13;p.hr+=w*.04;p.tr-=w*(.2+.07*Math.sin(t*4.2));lidTo(p,-.5,w);},
         scared:function(p,t,w){p.bx+=w*1.6*Math.sin(t*61);p.br-=w*(.035-.005*Math.sin(t*47));p.by+=w*13;p.hy+=w*8;p.wr+=w*(.05+.04*Math.sin(t*40));p.tr+=w*(.12+.03*Math.sin(t*50));}
     };
 
@@ -296,6 +298,14 @@ var Puppet=(function(){
             lidTo(p,.7,ss(0,.1,u)*(1-ss(.85,1,u))*j);
         }},
         wince:{d:.8,f:function(p,u,s){var e=ss(0,.08,u)*(1-ss(.25,1,u));p.hr-=.1*e;p.by+=9*e;p.bx-=9*e;p.br-=.05*e;p.bx+=1.6*Math.sin(s*70)*e;p.wr+=.2*e;lidTo(p,.8,e);}},
+        // Renard : se tapit, se dandine de l'arrière-train, bondit, se reçoit (le bond va de u=.42 à u=.84)
+        pounce:{d:1.25,f:function(p,u,s){
+            var c=ss(0,.12,u)*(1-ss(.38,.44,u)),q=clamp((u-.42)/.42,0,1),j=Math.sin(q*Math.PI),l=ss(.82,.88,u)*(1-ss(.9,1,u));
+            p.by+=20*c+16*l;p.bsy-=.05*c+.05*l-.03*j;p.bx+=c*(-9+3.5*Math.sin(s*34));p.hy+=16*c;p.hx+=8*c+10*j;p.hr+=.05*c;p.tr+=c*.16*Math.sin(s*17)-.2*j;
+            p.jump+=92*j;p.br+=j?(-.3+.62*q)*ss(0,.12,q)*(1-ss(.9,1,q)):0;p.bsx+=.06*j;
+            for(var i=0;i<4;i++){var fr=i%2;p.feet[i].x+=j*(fr?24:-24);p.feet[i].y-=j*(fr?12:2);p.feet[i].r+=j*(fr?-.3:.6);}
+        }},
+        startle:{d:.5,f:function(p,u){var j=Math.sin(clamp((u-.12)/.7,0,1)*Math.PI),c=ss(0,.1,u)*(1-ss(.12,.3,u));p.jump+=44*j;p.by+=9*c;p.hr-=.16*j;p.hy-=8*j;p.br-=.07*j;p.tr+=.35*j;}},
         wave:{d:2.2,f:function(p,u,s){var e=hold(u,.15,.8);p.hr+=.06*Math.sin(s*5.5)*e;p.br+=.025*Math.sin(s*5.5-.5)*e;p.by-=5*Math.abs(Math.sin(s*5.5))*e;lidTo(p,.55,e*ss(.3,.4,u)*(1-ss(.6,.7,u)));}}
     };
 
@@ -315,9 +325,14 @@ var Puppet=(function(){
     function walkPose(p,a,r,w){
         var ph=a.phase,c=ph*TAU,S=a.stepLen/r.u,i,L=r.legs.length;
         if(r.kind==='quad'){
-            var off=[0,.5,.5,0];
-            for(i=0;i<L;i++)stepFoot(p.feet[i],ph+off[i]+(i%2?.06:0),S,20,.45,w,0,.3);
-            p.by+=w*(5-10*Math.abs(Math.sin(c)));p.br+=w*.05*Math.sin(2*c+.6);p.hr-=w*.045*Math.sin(2*c+.2);p.hy+=w*4*Math.sin(2*c);p.tr+=w*(-.25+.12*Math.sin(2*c-.8));
+            // Trot : pattes en diagonale. Galop : les arrière poussent ensemble, vol étendu, les avant reçoivent.
+            var g=ss(4,7.5,a.speed/(r.stride*1.9)),e=1-g,trot=[0,.5,.5,0],gal=[0,.52,.1,.6];
+            for(i=0;i<L;i++)stepFoot(p.feet[i],ph+trot[i]*e+gal[i]*g+(i%2?.06*e:0),S*(1+.2*g),20+8*g,.45-.1*g,w,0,.3);
+            var fly=Math.cos(c-.42*TAU),nose=-Math.sin(c-.05*TAU); // fly : 1 en pleine extension ; nose : <0 museau levé
+            p.by+=w*(5-10*e*Math.abs(Math.sin(c)));p.jump+=w*g*30*Math.pow(.5+.5*fly,1.5);
+            p.br+=w*(e*.05*Math.sin(2*c+.6)+g*.13*nose);p.bsx+=w*g*.05*fly;p.bsy-=w*g*.03*fly;
+            p.hr-=w*(e*.045*Math.sin(2*c+.2)+g*.07*nose);p.hy+=w*(e*4*Math.sin(2*c)+g*7);p.hx+=w*g*5*fly;
+            p.tr+=w*(-.25-.12*g+e*.12*Math.sin(2*c-.8)+g*.2*Math.sin(c-.3*TAU));
             return;
         }
         var mid=0;for(i=0;i<L;i++)mid+=r.legs[i].a[0]/L;
@@ -402,7 +417,8 @@ var Puppet=(function(){
             var v=this.dist/Math.max(dt,.001);this.speed+=(v-this.speed)*(1-Math.exp(-dt*14));
             var nominal=r.stride*1.9;
             this.stepLen=r.stride*clamp(Math.sqrt(this.speed/nominal),.55,1.35);
-            this.phase=fract(this.phase+this.dist*(r.kind==='quad'?.45:.6)/this.stepLen);
+            // Au galop, la foulée s'allonge au lieu de s'accélérer sans fin
+            this.phase=fract(this.phase+(r.kind==='quad'?Math.min(this.dist*.45/this.stepLen,dt*3.3*this.tempo):this.dist*.6/this.stepLen));
             this.dist=0;
             this.walkW+=((this.speed>nominal*.05?1:0)-this.walkW)*(1-Math.exp(-dt*9));
 
@@ -491,7 +507,7 @@ var Puppet=(function(){
         if(gl||dead)return !!gl;
         try{
             cv=document.createElement('canvas');cv.width=cv.height=512;
-            var o={alpha:true,premultipliedAlpha:true,antialias:true,depth:false,stencil:false,preserveDrawingBuffer:false};
+            var o={alpha:true,premultipliedAlpha:true,antialias:DPR<1.5,depth:false,stencil:false,preserveDrawingBuffer:false};
             gl=cv.getContext('webgl',o)||cv.getContext('experimental-webgl',o);
             if(!gl||!setupGL())throw 0;
             cv.addEventListener('webglcontextlost',function(e){e.preventDefault();dropGL();});
@@ -530,14 +546,14 @@ var Puppet=(function(){
         }catch(e){dead=true;return false;} // ex. page ouverte en file:// : l'image ne peut pas être lue
     }
     function drawGL(a){
-        var r=a.rig,p=a.pose,m=r.mesh,V=r.view,u=r.u;
+        var r=a.rig,p=a.pose,m=r.mesh,V=a.cell,u=r.u,up=V===r.view?p.jump*u:0;
         gl.bindTexture(gl.TEXTURE_2D,r.tex);
         gl.bindBuffer(gl.ARRAY_BUFFER,m.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);
         gl.vertexAttribPointer(A.a_p,2,gl.FLOAT,false,48,0);gl.vertexAttribPointer(A.a_i,4,gl.FLOAT,false,48,8);
         gl.vertexAttribPointer(A.a_w,4,gl.FLOAT,false,48,24);gl.vertexAttribPointer(A.a_x,2,gl.FLOAT,false,48,40);
         solve(r,p);gl.uniform3fv(U.u_b,B);
         var f=turnW(a.face),hw=(V[2]-V[0])/2,hh=(V[3]-V[1])/2;
-        gl.uniform4f(U.u_r,f/hw,-1/hh,-f*(r.w/2)/hw,(V[1]+hh+p.jump*u)/hh);
+        gl.uniform4f(U.u_r,f/hw,-1/hh,(r.w/2-V[0]-hw-f*r.w/2)/hw,(V[1]+hh+up)/hh);
         gl.uniform2f(U.u_f,p.fx*u,p.fy*u);
         gl.uniform3f(U.u_v,r.kind==='ghost'?15:2.6*u,a.wave,r.kind==='ghost'?.02:.03);
         gl.uniform2f(U.u_s,r.w,r.h);
@@ -548,7 +564,14 @@ var Puppet=(function(){
     }
 
     // Relire un canvas WebGL coûte cher sur mobile : à plusieurs, on le recopie une fois puis on découpe la copie
-    var buf=null,bx=null;
+    // et la surface suit au plus juste ce qu'il y a à dessiner (elle rétrécit quand la foule est partie).
+    var buf=null,bx=null,roomy=0;
+    function fit(W,H){
+        W=Math.ceil(W/64)*64;H=Math.ceil(H/64)*64;
+        if(cv.width<W||cv.height<H){cv.width=Math.max(cv.width,W);cv.height=Math.max(cv.height,H);roomy=0;}
+        else if(cv.width*cv.height>W*H*1.5){if(++roomy>40){cv.width=W;cv.height=H;roomy=0;}}
+        else roomy=0;
+    }
     function snapshot(n){
         if(n<3)return cv;
         if(!buf){buf=document.createElement('canvas');bx=buf.getContext('2d');}
@@ -573,30 +596,56 @@ var Puppet=(function(){
         ctx.restore();
     }
     // Dessine une liste d'acteurs : {a, ctx, x, y, k} — x,y = milieu de l'image au sol, k = échelle
+    // Zone que le GPU doit calculer : au plus près du dessin dans sa pose du moment, sinon une foule coûte cher.
+    // Le saut est ajouté à la recopie. Faucheuse, chasseur et Chantal (voiles, fusil, panier) gardent toute la vue.
+    function cell(a){
+        var r=a.rig,p=a.pose,V=r.view,b=r.box,u=r.u;
+        if(r.kind!=='bird'&&r.kind!=='quad')return V;
+        var h=(b[3]-b[1])*.95,lean=clamp(Math.max(0,p.br)+Math.max(0,p.hr),0,1.3),back=clamp(Math.max(0,-p.br)+Math.max(0,-p.hr),0,1.3),slim=Math.abs(p.bx)+Math.abs(p.hx);
+        var x0=b[0]-(r.kind==='quad'?125:45)*u-h*.6*Math.sin(back)-Math.abs(p.bx)*u,x1=b[2]+(55+slim)*u+h*Math.sin(Math.min(1.57,lean)),y0=b[1]-(r.kind==='quad'?65:75)*u,y1=b[3]+22*u;
+        x0=Math.max(V[0],x0);x1=Math.min(V[2],x1);
+        return a.face<0?[r.w-x1,y0,r.w-x0,y1]:[x0,y0,x1,y1];
+    }
+    // Appareil lent : à plusieurs, on dessine moins fin plutôt que de saccader
+    var fine=1,pace=.016,alone=0;
+    function adapt(dt){
+        pace+=(dt-pace)*.04;
+        if(++alone>60){fine=1;return;} // plus de foule depuis une seconde
+        if(pace>.024&&fine>.55){fine*=.85;pace=.018;}
+    }
+    // Range les dessins par étagères, du plus haut au plus bas, dans une surface à peu près carrée
+    function pack(batch,area){
+        var W=0,H=0,x=0,y=0,row=0,i,it,o=batch.slice().sort(function(a,b){return b.gh-a.gh;});
+        for(i=0;i<o.length;i++)W=Math.max(W,o[i].gw);
+        W=Math.max(W,Math.ceil(Math.sqrt(area)*1.1/64)*64);
+        for(i=0;i<o.length;i++){
+            it=o[i];if(x+it.gw>W){x=0;y+=row;row=0;}
+            it.gx=x;it.gy=y;x+=it.gw;row=Math.max(row,it.gh);H=Math.max(H,y+it.gh);
+        }
+        fit(W,H);
+    }
     function paint(list){
-        var use=initGL()&&!dead,i,it,r,V,batch=[],x=0,y=0,row=0,MAX=2048;
+        var use=initGL()&&!dead,i,it,r,V,batch=[],area=0;
+        if(list.length>3)alone=0;
         function flush(){
             if(!batch.length)return;
-            var W=512,H=512;
-            for(i=0;i<batch.length;i++){while(W<batch[i].gx+batch[i].gw)W*=2;while(H<batch[i].gy+batch[i].gh)H*=2;}
-            if(cv.width<W||cv.height<H){cv.width=Math.max(cv.width,W);cv.height=Math.max(cv.height,H);}
+            pack(batch,area);
             gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT);
             for(i=0;i<batch.length;i++){it=batch[i];gl.viewport(it.gx,cv.height-it.gy-it.gh,it.gw,it.gh);drawGL(it.a);}
             var from=snapshot(batch.length);
-            for(i=0;i<batch.length;i++){
-                it=batch[i];r=it.a.rig;V=r.view;
+            for(i=0;i<batch.length;i++){ // dans l'ordre reçu : les plus proches par-dessus
+                it=batch[i];r=it.a.rig;V=it.a.cell;
                 shadow(it.ctx,it.a,it.x,it.y,it.k);
-                it.ctx.drawImage(from,it.gx,it.gy,it.gw,it.gh,it.x+(V[0]-r.w/2)*it.k,it.y+(V[1]-r.gy)*it.k,(V[2]-V[0])*it.k,(V[3]-V[1])*it.k);
+                it.ctx.drawImage(from,it.gx,it.gy,it.gw,it.gh,it.x+(V[0]-r.w/2)*it.k,it.y+(V[1]-r.gy-(V===r.view?0:it.a.pose.jump*r.u))*it.k,(V[2]-V[0])*it.k,(V[3]-V[1])*it.k);
             }
-            batch=[];x=y=row=0;
+            batch=[];area=0;
         }
         for(var n=0;n<list.length;n++){
             it=list[n];r=it.a.rig;if(!r||!r.ready)continue;
             if(use&&upload(r)){
-                V=r.view;var s=it.res||it.k;it.gw=Math.ceil((V[2]-V[0])*s);it.gh=Math.ceil((V[3]-V[1])*s);
-                if(x+it.gw>MAX){x=0;y+=row;row=0;}
-                if(y+it.gh>MAX)flush();
-                it.gx=x;it.gy=y;x+=it.gw;row=Math.max(row,it.gh);batch.push(it);
+                V=it.a.cell=cell(it.a);var s=(it.res||it.k)*(list.length>3?fine:1);it.gw=Math.ceil((V[2]-V[0])*s);it.gh=Math.ceil((V[3]-V[1])*s);
+                if(area&&area+it.gw*it.gh>2e6)flush();
+                area+=it.gw*it.gh;batch.push(it);
             }else{ // sans WebGL : l'image entière, mais avec le même balancement
                 var p=it.a.pose,c=it.ctx;shadow(c,it.a,it.x,it.y,it.k);
                 c.save();c.translate(it.x+(r.px-r.w/2)*it.k*it.a.face,it.y+(r.py-r.gy+p.by-p.jump)*it.k);c.scale(turnW(it.a.face)*it.k*p.bsx,it.k*p.bsy);c.rotate(p.br+p.hr*.25);if(r.left)c.scale(-1,1);c.drawImage(r.img,r.left?r.px-r.w:-r.px,-r.py);c.restore();
@@ -608,7 +657,7 @@ var Puppet=(function(){
     // ═══════════════════════════════════════════════════════
     //  LIAISON AVEC LA PAGE
     // ═══════════════════════════════════════════════════════
-    var live=[],running=false,last=0,frame=0;
+    var live=[],guests=[],focus=null,running=false,last=0,frame=0;
     function measure(a){
         var im=a.img,r=a.rig,W=im.offsetWidth,H=im.offsetHeight;
         a.dirty=false;a.shown=W>0&&H>0;if(!a.shown||!r)return;
@@ -622,17 +671,18 @@ var Puppet=(function(){
     var ro=(typeof ResizeObserver!=='undefined')?new ResizeObserver(function(es){for(var i=0;i<es.length;i++)if(es[i].target._puppet)es[i].target._puppet.dirty=true;}):null;
 
     function tick(now){
-        if(!live.length){running=false;return;}
+        if(!live.length&&!guests.length){running=false;return;}
         requestAnimationFrame(tick);
         var dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;frame++;
         var list=[],i,a;
+        if(focus&&focus.classList.contains('hidden'))focus=null;
         for(i=live.length-1;i>=0;i--){
             a=live[i];
             if(a.temp&&!document.documentElement.contains(a.img)){live.splice(i,1);if(ro)ro.unobserve(a.img);continue;}
             if(a.next&&a.next.ready)a.dirty=true;
             // La mise en page peut bouger sans que l'image change de taille : on revérifie deux fois par seconde
             if(a.dirty||a.lay!==a.rig||(frame+i)%30===0)measure(a);
-            if(!a.shown||a.hidden)continue;
+            if(!a.shown||a.hidden||(focus&&!focus.contains(a.img)))continue;
             a.update(dt);
             if(!a.rig){show(a,false);a.img.style.transform='';continue;}
             if(a.rig!==a.lay)measure(a);
@@ -651,7 +701,10 @@ var Puppet=(function(){
                 a.img.style.transform='translate('+(p.bx*k*a.face).toFixed(1)+'px,'+((p.by-p.jump)*k).toFixed(1)+'px) scale('+(turnW(a.face)*(R.left?-1:1)*p.bsx).toFixed(3)+','+p.bsy.toFixed(3)+') rotate('+(p.br+p.hr*.25).toFixed(3)+'rad)';
             }
         }
-        if(use)paint(todo);
+        // Les invités (la meute de renards) passent dans le même rendu : une seule relecture par image
+        for(i=guests.length-1;i>=0;i--){var more=guests[i](dt);if(more)todo=todo.concat(more);else guests.splice(i,1);}
+        adapt(dt);
+        if(todo.length)paint(todo);
         use=use&&!dead;
         for(i=0;i<list.length;i++)show(list[i],use);
     }
@@ -669,6 +722,10 @@ var Puppet=(function(){
     return {
         Actor:Actor,
         paint:paint,
+        // N'animer que ce qui est dans el (un écran qui recouvre la scène), jusqu'à ce qu'il soit masqué
+        focus:function(el){focus=el;},
+        // fn(dt) est appelée à chaque image et renvoie la liste à dessiner, ou null pour s'arrêter
+        join:function(fn){guests.push(fn);start();},
         // Anime une <img> existante. Le conteneur doit être positionné (relative / absolute).
         // temp : l'acteur s'arrête tout seul quand l'image quitte la page.
         attach:function(img,temp){
