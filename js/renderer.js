@@ -96,7 +96,7 @@ var Renderer={
         var stage=Engine.STAGES[pet.stade];
         if(this._lastStade!==pet.stade){this._lastStade=pet.stade;this.els.pet.style.width=stage.size+'px';this.els.pet.style.height=stage.size+'px';}
         this.actor.tempo=[1.25,1.12,1,1,.78][pet.stade]||1; // le poussin est vif, le vieux coq prend son temps
-        this._moodState={sleeping:'sleeping',malade:'sick',sad:'sad'}[Engine.getSpriteMood(pet)]||'idle';
+        this._moodState={sleeping:'sleeping',malade:'sick',sad:'sad'}[Engine.getSpriteMood(pet)]||(Engine.isSad(pet)?'sad':'idle'); // l'attitude suit toujours le dessin affiché
         if(!this._actionLock&&!this._calinLock)this._setState();
     },
 
