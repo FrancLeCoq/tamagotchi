@@ -73,7 +73,7 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,syste
 .enclos-badge{position:absolute;top:6px;left:6px;z-index:12;font-size:24px;background:rgba(0,0,0,.35);backdrop-filter:blur(8px);border:1px solid rgba(100,140,220,.12);border-radius:50%;width:42px;height:42px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text);transition:all .2s}.enclos-badge:active{transform:scale(.9);background:rgba(240,192,64,.2)}
 
 /* Pet — +30% size from base */
-.pet-wrapper{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);z-index:5;transition:left 2s ease-in-out,bottom .8s ease-in-out,opacity .8s}
+.pet-wrapper{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);z-index:5;transition:bottom .8s ease-in-out,opacity .8s}
 .pet{position:relative;transition:width .5s,height .5s,transform .3s}
 .pet img{width:100%;height:100%;object-fit:contain}
 .pet-wrapper.in-building{bottom:22%;opacity:0;pointer-events:none}
@@ -102,8 +102,8 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,syste
 @keyframes showerHeavy{0%{transform:translateY(0);opacity:1}100%{transform:translateY(300px);opacity:0}}
 .fly{position:absolute;font-size:9px;animation:flyBuzz 1.2s ease-in-out infinite;pointer-events:none}
 @keyframes flyBuzz{0%,100%{transform:translate(0,0)}25%{transform:translate(var(--fly-dx,8px),var(--fly-dy,-8px))}50%{transform:translate(calc(var(--fly-dx)*-.5),calc(var(--fly-dy)*1.5))}75%{transform:translate(calc(var(--fly-dx)*.8),calc(var(--fly-dy)*.3))}}
-.hen-wrapper{position:absolute;bottom:8%;right:8%;z-index:5;animation:henEnter 1s ease-out}
-.hen-sprite{object-fit:contain;animation:bounce 2s ease-in-out infinite}
+.hen-wrapper{position:absolute;bottom:8%;right:8%;z-index:5}
+.hen-sprite{object-fit:contain}
 
 .action-row{display:flex;gap:6px;padding:6px 8px;justify-content:center;flex-shrink:0;background:rgba(10,20,40,.25);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 .act-btn{flex:1;max-width:72px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:14px;border:none;cursor:pointer;transition:all .15s;color:#fff;font-family:inherit}.act-btn:active{transform:scale(.9)}.act-btn.on-cooldown{opacity:.3;pointer-events:none;filter:grayscale(.6)}
@@ -130,11 +130,11 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,syste
 .farm-info{display:flex;gap:10px;font-size:11px;font-weight:600;color:var(--dim);margin-bottom:6px}.farm-actions{display:flex;gap:6px;align-items:center}.farm-buy-btn{flex:1;background:linear-gradient(135deg,var(--accent),#d4a020);border:none;color:#1a1a2e;padding:7px 14px;border-radius:16px;font-size:12px;font-weight:700;cursor:pointer}.farm-buy-btn:active{transform:scale(.96)}
 .farm-scene{width:100%;height:55vh;position:relative;overflow:hidden;background-image:url('../assets/backgrounds/enclos.png');background-size:cover;background-position:center bottom}.farm-scene canvas{display:block}
 .farm-death-notice{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.85);color:var(--red);font-size:20px;font-weight:800;padding:10px 20px;border-radius:12px;z-index:10;animation:fadeUp .5s;pointer-events:none}
-.farm-francis{position:absolute;bottom:12%;z-index:5;transition:left 2s ease-in-out;pointer-events:none}.farm-francis img{width:70px;height:70px;object-fit:contain;animation:bounce 2s ease-in-out infinite}.farm-francis.flip img{transform:scaleX(-1)}
+.farm-francis{position:absolute;bottom:12%;z-index:5;transition:left 2s ease-in-out;pointer-events:none}.farm-francis img{width:70px;height:70px;object-fit:contain}
 
 .wallet-gate-content{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse,#1a1050,var(--bg));z-index:60;padding:24px;text-align:center}.wg-img{width:120px;height:120px;object-fit:contain;margin-bottom:16px}.wallet-gate-content h2{font-size:22px;margin-bottom:10px;color:var(--accent)}.wallet-gate-content p{color:var(--dim);font-size:13px;margin-bottom:20px;line-height:1.5}
-.death-content{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);z-index:60;padding:24px}.death-faucheuse{width:180px;height:180px;object-fit:contain;margin-bottom:16px;animation:reaperEntry 1.5s ease-out}@keyframes reaperEntry{0%{opacity:0;transform:scale(.3) rotate(-30deg)}60%{opacity:1;transform:scale(1.1) rotate(5deg)}100%{transform:scale(1) rotate(0)}}.death-title{color:#8899bb;margin-bottom:8px;font-size:22px}.death-desc{color:var(--dim);font-size:13px;margin-bottom:16px;text-align:center}
-.evolution-content{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse,#1a1050,var(--bg));z-index:60}.evo-title{font-size:26px;font-weight:800;background:linear-gradient(135deg,var(--accent),#ff6b4a);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:pulse2 1s infinite;margin-bottom:20px}.evo-stages{display:flex;align-items:center;gap:16px;margin-bottom:16px}.evo-old,.evo-new{width:80px;height:80px;border-radius:50%;background:var(--glass);display:flex;align-items:center;justify-content:center;font-size:38px;border:2px solid rgba(100,140,220,.12);overflow:hidden}.evo-old img,.evo-new img{width:88%;height:88%;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.4))}.evo-new{border-color:var(--accent);box-shadow:0 0 24px rgba(240,192,64,.3);animation:bounce 1s infinite}.evo-arrow{font-size:24px;color:var(--accent)}.evo-desc{color:var(--dim);font-size:13px;margin-bottom:20px;text-align:center;padding:0 24px}
+.death-content{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg);z-index:60;padding:24px}.death-faucheuse{width:180px;height:180px;object-fit:contain;margin-bottom:16px}.death-faucheuse,.death-faucheuse+.puppet-canvas{animation:reaperEntry 1.5s ease-out}@keyframes reaperEntry{0%{opacity:0;transform:scale(.3) rotate(-30deg)}60%{opacity:1;transform:scale(1.1) rotate(5deg)}100%{transform:scale(1) rotate(0)}}.death-title{color:#8899bb;margin-bottom:8px;font-size:22px}.death-desc{color:var(--dim);font-size:13px;margin-bottom:16px;text-align:center}
+.evolution-content{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse,#1a1050,var(--bg));z-index:60}.evo-title{font-size:26px;font-weight:800;background:linear-gradient(135deg,var(--accent),#ff6b4a);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:pulse2 1s infinite;margin-bottom:20px}.evo-stages{display:flex;align-items:center;gap:16px;margin-bottom:16px}.evo-old,.evo-new{width:80px;height:80px;border-radius:50%;background:var(--glass);display:flex;align-items:center;justify-content:center;font-size:38px;border:2px solid rgba(100,140,220,.12);overflow:hidden;position:relative}.evo-old img,.evo-new img{width:88%;height:88%;object-fit:contain;filter:drop-shadow(0 2px 6px rgba(0,0,0,.4))}.evo-new{border-color:var(--accent);box-shadow:0 0 24px rgba(240,192,64,.3)}.evo-arrow{font-size:24px;color:var(--accent)}.evo-desc{color:var(--dim);font-size:13px;margin-bottom:20px;text-align:center;padding:0 24px}
 .minigame-area{display:flex;flex-direction:column;align-items:center;gap:14px;min-height:280px}.mini-score{font-size:28px;font-weight:800;color:var(--accent)}.mini-target{width:65px;height:65px;border-radius:50%;background:var(--orange);display:flex;align-items:center;justify-content:center;font-size:32px;cursor:pointer;position:absolute}.mini-target:active{transform:scale(.85)}.mini-field{position:relative;width:100%;height:260px;background:var(--glass);border-radius:12px;overflow:hidden;border:1px solid rgba(100,140,220,.12)}.mini-timer-bar{height:3px;background:var(--green);border-radius:2px;transition:width .1s linear}.mini-result{font-size:15px;font-weight:700;text-align:center;padding:14px;background:var(--glass);border-radius:12px;width:100%;border:1px solid rgba(100,140,220,.12)}.mini-btn{background:linear-gradient(135deg,var(--accent),#e8a020);border:none;color:#1a1a2e;padding:10px 28px;border-radius:50px;font-size:15px;font-weight:700;cursor:pointer}.mini-btn:active{transform:scale(.95)}.sudoku-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;width:180px}.sudoku-cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:700;background:var(--glass);border-radius:6px;cursor:pointer;border:2px solid transparent}.sudoku-cell.fixed{color:var(--green)}.sudoku-cell.selected{border-color:var(--accent)}.sudoku-cell.wrong{border-color:var(--red)}.sudoku-numpad{display:flex;gap:5px;margin-top:6px}.sudoku-num{width:36px;height:36px;border-radius:6px;background:var(--glass);border:1px solid rgba(100,140,220,.12);color:var(--text);font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center}.sudoku-num:active{background:var(--accent);color:#1a1a2e}
 
 .toast{position:fixed;top:10px;left:50%;transform:translateX(-50%);background:rgba(10,20,40,.85);backdrop-filter:blur(12px);color:var(--text);padding:8px 18px;border-radius:50px;font-size:12px;font-weight:600;z-index:100;border:1px solid rgba(100,140,220,.12);box-shadow:0 4px 20px rgba(0,0,0,.5);animation:fadeUp .3s}.toast.hidden{display:none}
@@ -174,24 +174,15 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,syste
 .big-broom{font-size:80px!important}
 .big-syringe{font-size:80px!important}
 
-/* ═══ PET SPRITE - no flip class, flip via JS transform on img ═══ */
-.pet img{width:100%;height:100%;object-fit:contain;transition:transform .3s}
-
-/* ═══ PET ANIMATIONS - stable, never restart ═══ */
-
 
 /* ═══ COINS PULSE ═══ */
 
 
 /* ══════════════════════════════════════════════════════════
-   ANIMATION SYSTEM v2 — animations on IMG only, not .pet
-   .pet div NEVER has animation. Only .pet img does.
-   This prevents class changes on .pet from restarting anims.
+   PERSONNAGES — animés par js/puppet.js, qui les dessine dans un
+   canvas posé sur l'image d'origine. Aucune animation CSS sur les images.
    ══════════════════════════════════════════════════════════ */
-
-/* Default: gentle bob on the image */
-#pet-sprite{animation:spriteIdle 2.5s ease-in-out infinite;transition:transform .3s}
-@keyframes spriteIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+.puppet-canvas{position:absolute;pointer-events:none}
 
 /* Coin pulse */
 .coins-pulse{animation:coinPulse 1.5s ease-in-out infinite!important;background:rgba(240,192,64,.2)!important;border-color:var(--accent)!important}
@@ -458,8 +449,9 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,syste
 #splash-screen.screen:not(.active){display:none}
 .splash-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 20%,rgba(123,77,200,.35) 0%,transparent 55%),radial-gradient(circle at 80% 80%,rgba(90,50,160,.25) 0%,transparent 50%);pointer-events:none}
 .splash-card{position:relative;width:100%;max-width:400px;max-height:96vh;background:linear-gradient(180deg,rgba(20,12,38,.6),rgba(30,18,55,.4));border:1.5px solid rgba(150,100,230,.35);border-radius:22px;padding:14px 18px 16px;box-shadow:0 0 40px rgba(120,70,200,.25),inset 0 0 30px rgba(80,40,140,.15);backdrop-filter:blur(4px)}
-.splash-rooster-wrap{display:flex;justify-content:center;margin-bottom:6px}
-.splash-francis{width:88px;height:88px;object-fit:contain;filter:drop-shadow(0 0 26px rgba(255,190,60,.75)) drop-shadow(0 0 50px rgba(255,160,40,.4))}
+.splash-rooster-wrap{position:relative;display:flex;justify-content:center;margin-bottom:6px}
+.splash-rooster-wrap::before{content:'';position:absolute;left:50%;top:50%;width:170px;height:170px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,rgba(255,190,60,.5) 0%,rgba(255,165,45,.17) 40%,rgba(255,160,40,0) 68%);pointer-events:none}
+.splash-francis{position:relative;width:88px;height:88px;object-fit:contain}
 .splash-title{text-align:center;font-size:32px;font-weight:900;letter-spacing:1.5px;margin:2px 0 6px;color:#ffd633;font-style:italic;text-shadow:0 0 18px rgba(255,214,51,.7),0 0 36px rgba(255,180,40,.4);font-family:'Arial Black',sans-serif}
 .splash-tagline{text-align:center;font-size:11px;font-weight:800;letter-spacing:1px;color:#c9b3e8;margin:1px 0}
 .splash-franc{text-align:center;font-size:11px;font-weight:800;letter-spacing:.5px;color:#c9b3e8;margin:1px 0 12px}
@@ -497,8 +489,7 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,syste
 .tb-lock:active{transform:scale(.92)}
 
 /* Faucheuse de la gate */
-.wg-reaper{width:130px;height:130px;object-fit:contain;margin-bottom:14px;filter:drop-shadow(0 6px 16px rgba(0,0,0,.55));animation:reaperFloat 3s ease-in-out infinite}
-@keyframes reaperFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.wg-reaper{width:130px;height:130px;object-fit:contain;margin-bottom:14px}
 .wg-reaper-line{color:#ffd84d!important;font-weight:800;font-size:13px!important;margin-top:-6px!important;margin-bottom:22px!important}
 
 /* Rules */
@@ -588,12 +579,10 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,syste
 /* ═══ ÉVÉNEMENTS — animations scène ═══ */
 .evt-siren{position:absolute;inset:0;z-index:231;pointer-events:none;animation:sirenFlash .6s steps(1) infinite;mix-blend-mode:overlay}
 @keyframes sirenFlash{0%{background:rgba(0,80,255,.45)}50%{background:rgba(255,0,40,.45)}100%{background:rgba(0,80,255,.45)}}
-.evt-fox{filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
 .evt-storm-dark{position:absolute;inset:0;z-index:228;pointer-events:none;background:rgba(5,8,20,.88);animation:stormFlicker 4s ease-in-out infinite}
 @keyframes stormFlicker{0%,100%{opacity:.88}48%{opacity:.82}50%{opacity:.55}52%{opacity:.85}}
 .evt-storm-band{position:absolute;top:42%;left:50%;transform:translateX(-50%);z-index:233;background:rgba(0,0,0,.7);color:#fff;font-size:17px;font-weight:900;padding:12px 22px;border-radius:14px;white-space:normal;text-align:center;line-height:1.3;max-width:86%;width:max-content;box-sizing:border-box;animation:bandPulse 1s ease-in-out infinite;border:2px solid rgba(255,255,255,.3)}
 @keyframes bandPulse{0%,100%{transform:translateX(-50%) scale(1)}50%{transform:translateX(-50%) scale(1.08)}}
-.evt-chantal{filter:drop-shadow(0 4px 8px rgba(0,0,0,.4))}
 /* Bulle de dialogue de Chantal */
 .evt-chantal-bubble{position:absolute;right:6%;bottom:56%;max-width:62%;width:max-content;z-index:16;background:#fff;color:#222;font-size:13px;font-weight:700;line-height:1.3;padding:10px 14px;border-radius:16px;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none;animation:bubblePop .4s cubic-bezier(.2,1.3,.4,1)}
 .evt-chantal-bubble::after{content:'';position:absolute;bottom:-9px;right:18%;border-width:10px 8px 0 8px;border-style:solid;border-color:#fff transparent transparent transparent}
@@ -658,8 +647,6 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,syste
 .evt-countdown-pink .evt-cd-fill{stroke:#ff5fa2;filter:drop-shadow(0 0 5px rgba(255,95,162,.85))}
 .evt-countdown-pink .evt-cd-num{color:#ff7ab5}
 .evt-countdown-pink .evt-cd-label{background:rgba(200,40,120,.6)}
-.evt-hunter{animation:hunterBob 1.2s ease-in-out infinite}
-@keyframes hunterBob{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-6px)}}
 /* Le format smartphone sur PC est désormais imposé en JS (App.applyDesktopFrame),
    plus fiable que la cascade CSS. Voir js/app.js. */
 
