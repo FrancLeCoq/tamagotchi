@@ -96,6 +96,8 @@ francis-le-coq/
 │   ├── i18n.js             # Bilingual dictionary (EN/FR) + t() helper
 │   ├── storage.js          # Save: localStorage + Telegram CloudStorage
 │   ├── engine.js           # Game engine (stats, evolution, actions, $FRANC wallet)
+│   ├── puppet_rigs.js      # Joints of each character (body, head, tail, wing, legs…)
+│   ├── puppet.js           # Character animation engine (WebGL mesh, springs, gestures)
 │   ├── renderer.js         # Visual rendering (scene, pet, gauges, countdowns, effects)
 │   ├── weather.js          # Day/night cycle, weather, sky colors
 │   ├── weather_imgs.js     # Weather sprite data
