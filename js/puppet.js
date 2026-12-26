@@ -2,20 +2,22 @@
 // PUPPET — Anime les personnages à partir de leur image unique.
 //
 // Chaque dessin est posé sur un maillage relié à des "os" (corps, tête, queue,
-// aile, pièce, pattes articulées) décrits dans puppet_rigs.js, puis déformé par
+// aile, panier, pattes articulées) décrits dans puppet_rigs.js, puis déformé par
 // la carte graphique (WebGL). Un seul contexte WebGL sert pour tout le jeu.
 // Sans WebGL, la même animation est rejouée en simplifié sur l'image d'origine.
 //
 //   var a=Puppet.attach(img)            anime une <img> déjà dans la page
 //   var d=Puppet.create('…/chantal.png') <div> prêt à insérer, d.actor = l'acteur
 //   a.setState('sad'); a.play('peck'); a.walk(px); a.look(-1)
+//   a.setMood(true)                     le visage devient triste, quelle que soit l'attitude :
+//                                       paupières, sourcils et bec déformés en direct, larmes qui coulent
 //
 // Un nouveau dessin sans gréement dans puppet_rigs.js s'affiche normalement, juste immobile.
 // ═══════════════════════════════════════════════════════════
 var Puppet=(function(){
     var TAU=Math.PI*2;
     // Emplacements des os envoyés à la carte graphique
-    var BODY=0,HEAD=1,TAIL=2,WING=3,COIN=4,LEG=5,NB=17;
+    var BODY=0,HEAD=1,TAIL=2,WING=3,PROP=4,LEG=5,NB=17;
 
     function clamp(v,a,b){return v<a?a:(v>b?b:v);}
     function ss(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
@@ -47,7 +49,7 @@ var Puppet=(function(){
     function weights(r,x,y){
         var lim=1;
         if(r.split){var bx=r.split[0]+(r.split[2]-r.split[0])*ss(r.split[1]-12,r.split[1]+12,y);lim=ss(bx-11,bx+6,x);if(r.split[3])lim=Math.max(lim,ss(r.split[3]+10,r.split[3]-10,y));}
-        var head=r.neck?ss(r.neck[2],r.neck[3],y)*lim:0,tail=0,wing=0,coin=0,d;
+        var head=r.neck?ss(r.neck[2],r.neck[3],y)*lim:0,tail=0,wing=0,prop=0,d;
         if(r.tail){
             tail=ss(0,r.tail[4],(x-r.tail[0])*r.tail[2]+(y-r.tail[1])*r.tail[3]);
             if(r.split)tail*=1-lim;
@@ -57,16 +59,15 @@ var Puppet=(function(){
             d=Math.sqrt(Math.pow((x-r.wing[0])/r.wing[2],2)+Math.pow((y-r.wing[1])/r.wing[3],2));
             wing=(1-ss(.6,1.2,d))*ss(.1,.85,Math.sqrt(Math.pow(x-r.wing[4],2)+Math.pow(y-r.wing[5],2))/(r.wing[2]+r.wing[3]));
         }
-        if(r.coin){d=Math.sqrt(Math.pow(x-r.coin[0],2)+Math.pow(y-r.coin[1],2))/r.coin[2];coin=1-ss(1.03,1.95,d);}
-        if(r.basket){var bb=y<430?150+(y-400)*.5:165-(y-430)*.2;coin=ss(352,392,y)*ss(bb+8,bb-12,r.left?r.w-x:x);}
+        if(r.basket){var bb=y<430?150+(y-400)*.5:165-(y-430)*.2;prop=ss(352,392,y)*ss(bb+8,bb-12,r.left?r.w-x:x);}
         if(r.gun)tail=ss(r.gun[1],r.gun[0],x);
         var f=0;
         if(r.face){d=Math.sqrt(Math.pow(x-r.face[0],2)+Math.pow(y-r.face[1],2))/r.face[2];f=(1-ss(0,1,d))*head;}
         var wave=tail*tail;
         if(r.kind==='ghost')wave=ss(260,570,y)*ss(4,80,x-(75+(y-115)*.417))+ss(290,430,y)*ss(150,90,x);
         if(r.gun)wave=0;
-        head*=1-coin;tail*=(1-head)*(1-coin);wing*=(1-head)*(1-tail*.6)*(1-coin);
-        return {w:[[BODY,Math.max(0,1-head-tail-wing-coin)],[HEAD,head],[TAIL,tail],[WING,wing],[COIN,coin]],face:f,wave:wave};
+        head*=1-prop;tail*=(1-head)*(1-prop);wing*=(1-head)*(1-tail*.6)*(1-prop);
+        return {w:[[BODY,Math.max(0,1-head-tail-wing-prop)],[HEAD,head],[TAIL,tail],[WING,wing],[PROP,prop]],face:f,wave:wave};
     }
 
     function buildMesh(r){
@@ -190,8 +191,7 @@ var Puppet=(function(){
         if(r.gun)put(TAIL,115,330,115+(p.gx||0)*u,330+(p.gy||0)*u,p.gr||0,1,1);
         else if(r.tail)put(TAIL,r.tail[0],r.tail[1],apX(BODY,r.tail[0],r.tail[1]),apY(BODY,r.tail[0],r.tail[1]),p.br+p.tr,1,1);
         if(r.wing)put(WING,r.wing[4],r.wing[5],apX(BODY,r.wing[4],r.wing[5]),apY(BODY,r.wing[4],r.wing[5]),p.br+p.wr,1+p.ws,1+p.ws);
-        if(r.coin)put(COIN,r.coin[3],r.coin[4],apX(HEAD,r.coin[3],r.coin[4]),apY(HEAD,r.coin[3],r.coin[4]),(p.br*.55+p.hr)*.35+p.cr,1,1);
-        if(r.basket)put(COIN,r.basket[0],r.basket[1],apX(BODY,r.basket[0],r.basket[1]),apY(BODY,r.basket[0],r.basket[1]),p.br*.3+p.cr,1,1);
+        if(r.basket)put(PROP,r.basket[0],r.basket[1],apX(BODY,r.basket[0],r.basket[1]),apY(BODY,r.basket[0],r.basket[1]),p.br*.3+p.cr,1,1);
         for(i=0;i<r.legs.length;i++){
             var g=r.legs[i],f=p.feet[i],b=LEG+i*3;
             var hx=apX(BODY,g.hip[0],g.hip[1]),hy=apY(BODY,g.hip[0],g.hip[1]),ax=g.a[0]+f.x*u,ay=g.a[1]+f.y*u;
@@ -229,7 +229,7 @@ var Puppet=(function(){
         idle:function(){},
         sad:function(p,t,w){
             var s=ss(.55,1,Math.sin(t*.9)); // gros soupir de temps en temps
-            p.hr+=w*(.11+.03*s);p.hy+=w*(11+7*s);p.hx+=w*4;p.br+=w*.03;p.by+=w*(5+4*s);p.bsy-=w*.012*s;p.tr-=w*.17;lidTo(p,-.45,w);
+            p.hr+=w*(.11+.03*s);p.hy+=w*(11+7*s);p.hx+=w*4;p.br+=w*.03;p.by+=w*(5+4*s);p.bsy-=w*.012*s;p.tr-=w*.17;
         },
         sick:function(p,t,w){
             var sh=ss(.3,.8,Math.sin(t*1.1))*Math.sin(t*52);
@@ -362,10 +362,11 @@ var Puppet=(function(){
         this.sac={hr:0,fx:0,fy:0,hx:0,hy:0};this.nextSac=0;
         this.blink=1;this.nextBlink=rnd(.5,4);
         this.talkT=0;this.mover=null;
+        this.sad=0;this.mood=0;this.quiv=0;this.tears=[];this.nextTear=rnd(.3,.9);this.eye=0; // chagrin voulu, chagrin affiché, sanglot, larmes
         var human=this.rig&&(this.rig.kind==='biped'||this.rig.kind==='ghost');
         // Oiseau : la tête bouge par à-coups vifs. Humain : mouvements amples et doux.
         this.sp={hr:new Spring(human?.9:3.8,.85),fx:new Spring(human?1:4.2,.9),fy:new Spring(human?1:4.2,.9),hx:new Spring(human?.9:3.8,.85),hy:new Spring(human?.9:3.8,.85),
-            tail:new Spring(2.1,.32),tailY:new Spring(2.4,.3),coin:new Spring(1.5,.16),squash:new Spring(3.6,.26),wave:new Spring(1,1)};
+            tail:new Spring(2.1,.32),tailY:new Spring(2.4,.3),prop:new Spring(1.5,.16),squash:new Spring(3.6,.26),wave:new Spring(1,1)};
         this.wave=0;this.slow=human;
     }
     Actor.prototype={
@@ -375,6 +376,7 @@ var Puppet=(function(){
             else this.rig=null;               // dessin sans gréement : l'image d'origine s'affiche telle quelle
         },
         setState:function(s){if(STATES[s])this.state=s;},
+        setMood:function(sad){this.sad=sad?1:0;}, // le visage devient triste (ou se console) en douceur
         play:function(g){
             var G=GESTURES[g];if(!G)return;
             this.gest={g:G,t:0,name:g,d:G.d/(this.tempo||1)};this.gSide=Math.random()<.5?-1:1;
@@ -385,8 +387,8 @@ var Puppet=(function(){
         talk:function(sec){this.talkT=sec||1.4;},
         // Position du bec par rapport au centre de l'image, en pixels CSS
         mouth:function(){
-            var r=this.rig,c=r&&r.coin,k=this.k||0;if(!c)return {x:0,y:0};
-            return {x:(c[3]-r.w/2)*k*this.facing,y:(c[4]-r.h/2)*k};
+            var r=this.rig,c=r&&r.beak,k=this.k||0;if(!c)return {x:0,y:0};
+            return {x:(c[0]-r.w/2)*k*this.facing,y:(c[1]-r.h/2)*k};
         },
         poke:function(){this.sp.squash.v+=2.1;this.blink=0;this.nextSac=0;},
         // Fait marcher l'élément du DOM el de x0 à x1 (px écran), puis appelle done
@@ -404,6 +406,25 @@ var Puppet=(function(){
             m.el.style.transform='translateX('+m.x.toFixed(2)+'px)';
             this.walk(d/(this.k||.3));
             if(left-d<.3){this.mover=null;if(m.done)m.done();}
+        },
+
+        // Une larme gonfle au bord de l'œil (0), glisse sur la joue (1), tombe (2), éclate au sol (3)
+        _cry:function(dt){
+            var r=this.rig,u=r.u,L=this.tears,i,d;
+            this.nextTear-=dt;
+            if(this.nextTear<=0){
+                this.nextTear=rnd(.55,1.5);this.eye=1-this.eye;
+                if(this.mood>.6&&this.state!=='sleeping'&&L.length<6)L.push({e:this.eye,step:0,t:0,q:0,X:0,Y:0,v:0,s:rnd(.8,1.1)});
+            }
+            for(i=L.length-1;i>=0;i--){
+                d=L[i];d.t+=dt;
+                if(d.step===0){if(d.t>.5){d.step=1;d.t=0;}}
+                else if(d.step===1){d.q=Math.pow(d.t/.95,1.7);if(d.q>=1){d.q=1;d.step=2;d.v=120*u;}}
+                else if(d.step===2){
+                    d.v+=2300*u*dt;d.Y+=d.v*dt;d.X-=this.speed*dt*.6;
+                    if(d.Y>=r.gy+4*u){d.Y=r.gy+4*u;d.step=3;d.t=0;}
+                }else if(d.t>.36||!d.free)L.splice(i,1); // jamais affichée : on l'oublie
+            }
         },
 
         update:function(dt){
@@ -435,6 +456,17 @@ var Puppet=(function(){
                 m+=(to-m)*(1-Math.exp(-dt*5));if(!to&&m<.004)m=0;this.mix[k]=m;
                 if(m)STATES[k](p,t,m);
             }
+
+            // Chagrin : paupières lourdes, sanglots par petites salves. Un câlin le console à moitié.
+            var grief=r.jaw?this.sad*(this.state==='cuddle'?.4:1):0;
+            this.mood+=(grief-this.mood)*(1-Math.exp(-dt*2.4));if(!grief&&this.mood<.01)this.mood=0;
+            this.quiv=0;
+            if(this.mood){
+                lidTo(p,-.45,this.mood);
+                var sob=fract(t/5.4+this.seed),hic=sob<.24&&this.state!=='sleeping'&&this.state!=='eating'?Math.pow(Math.sin(sob/.24*Math.PI*3),2)*this.mood:0;
+                p.by-=4*hic;p.bsy+=.016*hic;p.hr-=.035*hic;p.hy-=4*hic;p.wr+=.05*hic;this.quiv=hic*Math.sin(t*44)+.25*this.mood*Math.sin(t*9);
+            }
+            if(this.mood||this.tears.length)this._cry(dt);
 
             // Regard : change de cible par saccades
             this.nextSac-=dt;
@@ -470,7 +502,7 @@ var Puppet=(function(){
             // Queue et pièce suivent avec un temps de retard
             var tl=p.br*1.6;p.tr+=clamp(sp.tail.step(tl,dt)-tl,-.4,.4);
             tl=p.by-p.jump;p.tr+=clamp((tl-sp.tailY.step(tl,dt))*.007,-.35,.35);
-            var hx=p.bx+p.hx+(p.br+p.hr)*110;p.cr+=clamp((hx-sp.coin.step(hx,dt))*.011,-.3,.3);
+            var hx=p.bx+p.hx+(p.br+p.hr)*110;p.cr+=clamp((hx-sp.prop.step(hx,dt))*.011,-.3,.3);
             if(r.basket)p.cr*=.6;
 
             // Clignement
@@ -493,14 +525,33 @@ var Puppet=(function(){
         'vec3 p=vec3(a_p+u_f*a_x.x+vec2(sin(s),cos(s*.8)*.45)*u_v.x*a_x.y,1.);'+
         'vec2 q=sk(a_i.x,p)*a_w.x+sk(a_i.y,p)*a_w.y+sk(a_i.z,p)*a_w.z+sk(a_i.w,p)*a_w.w;'+
         'gl_Position=vec4(q*u_r.xy+u_r.zw,0.,1.);}';
-    // Les paupières sont dessinées ici : ellipse couleur peau qui descend sur l'œil, bordée d'un trait
+    // Le visage se joue ici, sur l'unique dessin du personnage. u_m = tristesse, de 0 à 1.
+    //  jaw  : replie le bec en moue. Six courbes données en 4 points : haut, lèvre, mandibule, menton, puis lèvre et menton tristes
+    //  brow : remonte le bout intérieur des sourcils      lid : paupière couleur peau bordée d'un trait, larmes au bord de l'œil
     var FS='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n'+
         'varying vec2 v_p;uniform sampler2D u_t;uniform vec2 u_s;uniform vec4 u_e0;uniform vec4 u_e1;uniform float u_l;uniform vec3 u_c;'+
-        'vec3 lid(vec3 c,float a,vec4 e){vec2 d=(v_p-e.xy)/e.zw;float r=dot(d,d);if(r>1.15)return c;'+
-        'float y=(u_l<0.?u_l:u_l*.5)*sqrt(max(0.,1.-min(1.,d.x*d.x))),m=1.-smoothstep(.88,1.1,r);'+
+        'uniform float u_m;uniform vec4 u_j[6];uniform vec2 u_x;uniform vec4 u_w0;uniform vec4 u_w1;uniform float u_n;'+
+        'float ink=0.;vec2 jaw(vec2 p){float t=(p.x-u_x.x)/u_x.y,w=smoothstep(-.34,0.,t)*(1.-smoothstep(1.,1.16,t))*u_m;if(w<=0.)return p;'+
+        'float s=clamp(t,0.,1.),a=s-1./3.,b=s-2./3.,c=s-1.;vec4 k=vec4(-4.5*a*b*c,13.5*s*b*c,-13.5*s*a*c,4.5*s*a*b);'+
+        'float T=dot(k,u_j[0]),U=dot(k,u_j[1]),L=dot(k,u_j[2]),D=dot(k,u_j[3]),m=dot(k,u_j[4]),n=dot(k,u_j[5]),B=max(D,n)+u_x.y*.3,'+
+        'M=mix(U,m,w),K=mix(L,m+u_x.y*.025,w),N=mix(D,n,w),y=p.y,e=u_x.y*.022;if(y<=T||y>=B)return p;'+
+        'ink=u_m*smoothstep(e*1.5,e*.5,abs(y-(M+K)*.5))*smoothstep(.0,.1,t)*(1.-smoothstep(.93,1.,t));'+
+        // la commissure, étirée, emprunte la couleur du bec un peu plus loin
+        'float x=p.x+w*u_x.y*.17*pow(1.-s,4.)*smoothstep(T,T+3.,y)*(1.-smoothstep(N,B,y));'+
+        'if(y<M)return vec2(x,T+(y-T)*(U-T)/(M-T));if(y<K)return vec2(x,U+(y-M)*(L-U)/(K-M));if(y<N)return vec2(x,L+(y-K)*(D-L)/(N-K));return vec2(x,D+(y-N)*(B-D)/(B-N));}'+
+        'float brow(vec2 p,vec4 e,float s){vec2 q=(p-e.xy)/e.zw;return s*u_m*e.w*.5*clamp(q.x*1.5,-1.,1.)*(1.-smoothstep(.4,1.,length(vec2(q.x,q.y*(q.y>0.?1.7:1.)))));}'+
+        'float gaze(vec2 p,vec4 e){vec2 q=(p-e.xy)/e.zw;return u_m*e.w*.2*max(0.,1.-dot(q,q));}'+
+        'vec3 lid(vec3 c,float a,vec4 e,float s){vec2 d=(v_p-e.xy)/e.zw;float r=dot(d,d);if(r>1.35)return c;'+
+        'float y=(u_l<0.?u_l:u_l*.5)*sqrt(max(0.,1.-min(1.,d.x*d.x)))-s*d.x*.42*u_m*(1.-smoothstep(-.1,.7,u_l)),m=1.-smoothstep(.88,1.1,r);'+
+        // eau : un croissant au bas de l'œil, avec un reflet qui tremble
+        'vec2 g=d+vec2(0.,.3+.03*sin(u_n*2.3+s));float o=dot(g,g),h=smoothstep(.97,1.03,o)*(1.-smoothstep(.98,1.1,r))*(1.-smoothstep(.36,.5,c.g-c.b))*u_m,'+
+        'f=1.-smoothstep(.05,.13,length((d-vec2(-.34*s+.07*sin(u_n*1.7),.82))*vec2(.55,1.)));'+
+        'c=mix(c,mix(c*.35+vec3(.3,.5,.68)*a,vec3(.92,.97,1.)*a,max(f,.75*(1.-smoothstep(1.03,1.13,o)))),h*.9);'+
         'c=mix(c,u_c*(.9+.14*d.y)*a,m*max(1.-smoothstep(y-.08,y+.04,d.y),smoothstep(.35,.7,u_l)));'+
         'return mix(c,vec3(.1,.055,.04)*a,m*(1.-smoothstep(.09,.24,abs(d.y-y)))*(1.-smoothstep(.55,.95,d.x*d.x)*step(0.,u_l)));}'+
-        'void main(){vec4 c=texture2D(u_t,v_p/u_s,-.7);if(u_l>-.97){c.rgb=lid(c.rgb,c.a,u_e0);c.rgb=lid(c.rgb,c.a,u_e1);}gl_FragColor=c;}';
+        'void main(){vec2 p=v_p;bool F=u_m>.003&&abs(p.x-u_x.x-u_x.y*.5)<u_x.y*1.5&&abs(p.y-u_e0.y)<u_x.y*1.25;if(F){p=jaw(p);p.y+=brow(p,u_w0,1.)+brow(p,u_w1,-1.)-gaze(p,u_e0)-gaze(p,u_e1);}'+
+        'vec4 c=texture2D(u_t,p/u_s,-.7);if(F||(u_m<=.003&&u_l>-.97)){c.rgb=lid(c.rgb,c.a,u_e0,1.);c.rgb=lid(c.rgb,c.a,u_e1,-1.);}'+
+        'c.rgb=mix(c.rgb,vec3(.2,.07,.02)*c.a,ink*.85);c.rgb=mix(c.rgb,(c.rgb*.86+dot(c.rgb,vec3(.3,.55,.15))*vec3(.05,.06,.09)),u_m);gl_FragColor=c;}';
 
     var cv=null,gl=null,U={},A={},dead=false,DPR=1;
     function initGL(){
@@ -522,7 +573,7 @@ var Puppet=(function(){
         var p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);
         if(!gl.getProgramParameter(p,gl.LINK_STATUS))return false;
         gl.useProgram(p);
-        ['u_b','u_r','u_f','u_v','u_s','u_e0','u_e1','u_l','u_c'].forEach(function(n){U[n]=gl.getUniformLocation(p,n);});
+        ['u_b','u_r','u_f','u_v','u_s','u_e0','u_e1','u_l','u_c','u_m','u_j','u_x','u_w0','u_w1','u_n'].forEach(function(n){U[n]=gl.getUniformLocation(p,n);});
         ['a_p','a_i','a_w','a_x'].forEach(function(n){A[n]=gl.getAttribLocation(p,n);gl.enableVertexAttribArray(A[n]);});
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
         return true;
@@ -545,13 +596,14 @@ var Puppet=(function(){
             r.mesh={vb:vb,ib:ib,n:m.i.length};r.tex=t;return true;
         }catch(e){dead=true;return false;} // ex. page ouverte en file:// : l'image ne peut pas être lue
     }
+    var jaw=new Float32Array(24);
     function drawGL(a){
         var r=a.rig,p=a.pose,m=r.mesh,V=a.cell,u=r.u,up=V===r.view?p.jump*u:0;
         gl.bindTexture(gl.TEXTURE_2D,r.tex);
         gl.bindBuffer(gl.ARRAY_BUFFER,m.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);
         gl.vertexAttribPointer(A.a_p,2,gl.FLOAT,false,48,0);gl.vertexAttribPointer(A.a_i,4,gl.FLOAT,false,48,8);
         gl.vertexAttribPointer(A.a_w,4,gl.FLOAT,false,48,24);gl.vertexAttribPointer(A.a_x,2,gl.FLOAT,false,48,40);
-        solve(r,p);gl.uniform3fv(U.u_b,B);
+        solve(r,p);trackTears(a);gl.uniform3fv(U.u_b,B);
         var f=turnW(a.face),hw=(V[2]-V[0])/2,hh=(V[3]-V[1])/2;
         gl.uniform4f(U.u_r,f/hw,-1/hh,(r.w/2-V[0]-hw-f*r.w/2)/hw,(V[1]+hh+up)/hh);
         gl.uniform2f(U.u_f,p.fx*u,p.fy*u);
@@ -560,7 +612,65 @@ var Puppet=(function(){
         var e=r.eyes,z=[-999,-999,1,1],e0=e[0]||z,e1=e[1]||z;
         gl.uniform4f(U.u_e0,e0[0],e0[1],e0[2],e0[3]);gl.uniform4f(U.u_e1,e1[0],e1[1],e1[2],e1[3]);
         gl.uniform1f(U.u_l,p.lid);gl.uniform3f(U.u_c,r.lid[0]/255,r.lid[1]/255,r.lid[2]/255);
+        var J=r.jaw,W=r.brow,mood=J?a.mood||0:0;gl.uniform1f(U.u_m,mood);
+        if(mood){
+            for(var i=0;i<24;i++)jaw[i]=J[2+(i>>2)][i&3]+(i>15?a.quiv*(J[1]-J[0])*.012:0);
+            gl.uniform4fv(U.u_j,jaw);gl.uniform2f(U.u_x,J[0],J[1]-J[0]);gl.uniform1f(U.u_n,a.t%600);
+            e0=W?W[0]:z;e1=W&&W[1]||z;gl.uniform4f(U.u_w0,e0[0],e0[1],e0[2],e0[3]);gl.uniform4f(U.u_w1,e1[0],e1[1],e1[2],e1[3]);
+        }
         gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0);
+    }
+
+    // Où se trouve un point du dessin une fois le personnage en mouvement (mêmes os que le maillage)
+    function place(r,p,x,y){
+        var k=weights(r,x,y),q=0,X=0,Y=0,i,w;x+=p.fx*r.u*k.face;y+=p.fy*r.u*k.face;
+        for(i=0;i<k.w.length;i++){w=k.w[i];if(w[1]>0){X+=w[1]*apX(w[0],x,y);Y+=w[1]*apY(w[0],x,y);q+=w[1];}}
+        return [X/q,Y/q];
+    }
+    // Trajet d'une larme sur la joue, q de 0 (œil) à 1 (menton)
+    function cheek(r,p,e,q){
+        var E=r.eyes[e],x=E[0]+E[2]*(e?.3:-.3),y=E[1]+E[3]*.92,end=r.face[1]+r.face[2]*(e?.5:.95);
+        return place(r,p,x+Math.sin(q*5+e*2)*1.6*r.u,y+(end-y)*q);
+    }
+    // À appeler juste après solve() : les os doivent être ceux de cet acteur
+    function trackTears(a){
+        var r=a.rig,p=a.pose,i,e,d,c;a.wet=null;if(!r.jaw||(!a.mood&&!a.tears.length))return;
+        if(a.mood>.3){a.wet=[[],[]];for(e=0;e<2;e++)for(i=0;i<6;i++)a.wet[e].push(cheek(r,p,e,i/5));}
+        for(i=0;i<a.tears.length;i++){d=a.tears[i];if(d.step<2||(d.step===2&&!d.free)){c=cheek(r,p,d.e,d.q);d.X=c[0];d.Y=c[1];d.free=d.step===2;}}
+    }
+    function drawTears(it){
+        var a=it.a,r=a.rig,c=it.ctx,k=it.k,f=turnW(a.face),jump=a.pose.jump*r.u,i,e,d;
+        if(!r.jaw||(!a.wet&&!a.tears.length))return;
+        // assez grosses pour se voir même sur le petit poussin
+        var R=Math.max(8*r.u,1.9/(a.k||k))*(r.w>600?1.2:1)*k;
+        function X(v){return it.x+(v-r.w/2)*k*f;}
+        function Y(v,up){return it.y+(v-r.gy-(up?jump:0))*k;}
+        c.save();c.lineCap=c.lineJoin='round';
+        if(a.wet)for(e=0;e<2;e++){ // joue mouillée
+            c.beginPath();for(i=0;i<6;i++)c[i?'lineTo':'moveTo'](X(a.wet[e][i][0]),Y(a.wet[e][i][1],1));
+            var q=a.wet[e],h=c.createLinearGradient(0,Y(q[0][1],1),0,Y(q[5][1],1));h.addColorStop(0,'rgba(214,240,255,.75)');h.addColorStop(.6,'rgba(200,232,255,.4)');h.addColorStop(1,'rgba(200,232,255,0)');
+            c.globalAlpha=(a.mood-.3)*1.1;c.lineWidth=R*.55;c.strokeStyle=h;c.stroke();
+        }
+        for(i=0;i<a.tears.length;i++){
+            d=a.tears[i];var x=X(d.X),y=Y(d.Y,d.step<2),s=R*d.s,z;
+            if(d.step===3){ // éclaboussure
+                z=d.t/.36;c.globalAlpha=1-z;c.strokeStyle='#d8efff';c.lineWidth=R*.3;
+                c.beginPath();c.ellipse(x,y,R*(.6+2.2*z),R*(.2+.7*z),0,0,TAU);c.stroke();
+                c.fillStyle='#bfe3ff';
+                for(e=-1;e<2;e++){c.beginPath();c.arc(x+e*R*2.4*z,y-R*(4+Math.abs(e)*-1.4)*z*(1-z)*1.6,R*.32,0,TAU);c.fill();}
+                continue;
+            }
+            z=d.step===0?ss(0,.5,d.t):1;s*=z;if(s<.3)continue;
+            var tail=d.step===0?1.3:(d.step===1?1.9+.6*d.q:2.5); // s'étire en prenant de la vitesse
+            c.globalAlpha=1;c.beginPath();c.moveTo(x,y-s*tail);
+            c.bezierCurveTo(x+s*.25,y-s*tail*.55,x+s,y-s*.55,x+s,y+s*.05);
+            c.arc(x,y+s*.05,s,0,Math.PI);
+            c.bezierCurveTo(x-s,y-s*.55,x-s*.25,y-s*tail*.55,x,y-s*tail);
+            var g=c.createLinearGradient(0,y-s*tail,0,y+s);g.addColorStop(0,'#e4f5ff');g.addColorStop(.55,'#9fd3fb');g.addColorStop(1,'#4f9fe6');
+            c.fillStyle=g;c.fill();c.lineWidth=Math.max(.5,s*.16);c.strokeStyle='rgba(20,62,120,.6)';c.stroke();
+            c.fillStyle='rgba(255,255,255,.95)';c.beginPath();c.ellipse(x-s*.34,y-s*.1,s*.2,s*.36,.3,0,TAU);c.fill();
+        }
+        c.restore();
     }
 
     // Relire un canvas WebGL coûte cher sur mobile : à plusieurs, on le recopie une fois puis on découpe la copie
@@ -578,6 +688,27 @@ var Puppet=(function(){
         if(buf.width!==cv.width||buf.height!==cv.height){buf.width=cv.width;buf.height=cv.height;}
         else bx.clearRect(0,0,buf.width,buf.height);
         bx.drawImage(cv,0,0);return buf;
+    }
+
+    // Sans WebGL : la même moue et les mêmes paupières, dessinées une fois sur une copie de l'image, colonne par colonne
+    function sadFace(r){
+        if(r.sadImg)return r.sadImg;
+        var c=r.sadImg=document.createElement('canvas'),x=c.getContext('2d'),J=r.jaw,W=J[1]-J[0],i,j;c.width=r.w;c.height=r.h;x.drawImage(r.img,0,0,r.w,r.h);
+        for(i=Math.ceil(J[0]-W*.34);i<J[1]+W*.16;i++){
+            var t=(i-J[0])/W,w=ss(-.34,0,t)*(1-ss(1,1.16,t)),s=clamp(t,0,1),a=s-1/3,b=s-2/3,e=s-1,k=[-4.5*a*b*e,13.5*s*b*e,-13.5*s*a*e,4.5*s*a*b],v=[];
+            for(j=2;j<8;j++)v.push(k[0]*J[j][0]+k[1]*J[j][1]+k[2]*J[j][2]+k[3]*J[j][3]);
+            var end=Math.max(v[3],v[5])+W*.3,from=[v[0],v[1],v[2],v[3],end],to=[v[0],v[1]+(v[4]-v[1])*w,v[2]+(v[4]+W*.025-v[2])*w,v[3]+(v[5]-v[3])*w,end];
+            if(w<=0)continue;
+            for(j=0;j<4;j++)if(from[j+1]>from[j]&&to[j+1]>to[j])x.drawImage(r.img,i,from[j],1,from[j+1]-from[j],i,to[j],1,to[j+1]-to[j]+.6);
+            if(t>.06&&t<.96){x.fillStyle='rgba(51,18,5,.8)';x.fillRect(i,to[1]-W*.008,1,W*.035);}
+        }
+        for(i=0;i<r.eyes.length;i++){
+            var E=r.eyes[i],q=i?-1:1;x.save();x.beginPath();x.ellipse(E[0],E[1],E[2],E[3],0,0,TAU);x.clip();
+            x.beginPath();x.ellipse(E[0],E[1],E[2]*1.1,E[3]*1.1,0,0,TAU);x.ellipse(E[0],E[1]-E[3]*.3,E[2],E[3],0,0,TAU);x.fillStyle='rgba(150,205,245,.85)';x.fill('evenodd');
+            x.beginPath();x.moveTo(E[0]-E[2]*1.2,E[1]+E[3]*(-.4+.45*q));x.quadraticCurveTo(E[0],E[1]-E[3]*.62,E[0]+E[2]*1.2,E[1]-E[3]*(.4+.45*q));x.lineTo(E[0]+E[2]*1.2,E[1]-E[3]*1.2);x.lineTo(E[0]-E[2]*1.2,E[1]-E[3]*1.2);x.closePath();
+            x.fillStyle='rgb('+r.lid+')';x.fill();x.lineWidth=E[3]*.22;x.strokeStyle='#1a0e0a';x.stroke();x.restore();
+        }
+        return c;
     }
 
     var blob=null;
@@ -637,6 +768,7 @@ var Puppet=(function(){
                 it=batch[i];r=it.a.rig;V=it.a.cell;
                 shadow(it.ctx,it.a,it.x,it.y,it.k);
                 it.ctx.drawImage(from,it.gx,it.gy,it.gw,it.gh,it.x+(V[0]-r.w/2)*it.k,it.y+(V[1]-r.gy-(V===r.view?0:it.a.pose.jump*r.u))*it.k,(V[2]-V[0])*it.k,(V[3]-V[1])*it.k);
+                drawTears(it);
             }
             batch=[];area=0;
         }
@@ -648,7 +780,9 @@ var Puppet=(function(){
                 area+=it.gw*it.gh;batch.push(it);
             }else{ // sans WebGL : l'image entière, mais avec le même balancement
                 var p=it.a.pose,c=it.ctx;shadow(c,it.a,it.x,it.y,it.k);
-                c.save();c.translate(it.x+(r.px-r.w/2)*it.k*it.a.face,it.y+(r.py-r.gy+p.by-p.jump)*it.k);c.scale(turnW(it.a.face)*it.k*p.bsx,it.k*p.bsy);c.rotate(p.br+p.hr*.25);if(r.left)c.scale(-1,1);c.drawImage(r.img,r.left?r.px-r.w:-r.px,-r.py);c.restore();
+                c.save();c.translate(it.x+(r.px-r.w/2)*it.k*it.a.face,it.y+(r.py-r.gy+p.by-p.jump)*it.k);c.scale(turnW(it.a.face)*it.k*p.bsx,it.k*p.bsy);c.rotate(p.br+p.hr*.25);if(r.left)c.scale(-1,1);c.drawImage(r.img,r.left?r.px-r.w:-r.px,-r.py);
+                if(it.a.mood&&r.jaw){c.globalAlpha=it.a.mood;c.drawImage(sadFace(r),-r.px,-r.py);}
+                c.restore();solve(r,p);trackTears(it.a);drawTears(it);
             }
         }
         flush();
@@ -684,35 +818,26 @@ var Puppet=(function(){
             if(a.dirty||a.lay!==a.rig||(frame+i)%30===0)measure(a);
             if(!a.shown||a.hidden||(focus&&!focus.contains(a.img)))continue;
             a.update(dt);
-            if(!a.rig){show(a,false);a.img.style.transform='';continue;}
+            if(!a.rig){show(a,false);continue;}
             if(a.rig!==a.lay)measure(a);
             if(a.rig.ready)list.push(a);
         }
-        var use=initGL()&&!dead,todo=[];
+        var todo=[];
         for(i=0;i<list.length;i++){
-            a=list[i];
-            if(use){
-                var c=a.canvas,x=a.cx,r=a.rig,V=r.view;
-                x.clearRect(0,0,c.width,c.height);
-                todo.push({a:a,ctx:x,k:a.res,x:(r.w/2-V[0])*a.res,y:(r.gy-V[1])*a.res});
-            }else{
-                var p=a.pose,k=a.k,R=a.rig;
-                a.img.style.transformOrigin='50% '+(R.py/R.h*100).toFixed(0)+'%';
-                a.img.style.transform='translate('+(p.bx*k*a.face).toFixed(1)+'px,'+((p.by-p.jump)*k).toFixed(1)+'px) scale('+(turnW(a.face)*(R.left?-1:1)*p.bsx).toFixed(3)+','+p.bsy.toFixed(3)+') rotate('+(p.br+p.hr*.25).toFixed(3)+'rad)';
-            }
+            a=list[i];var c=a.canvas,r=a.rig,V=r.view;
+            a.cx.clearRect(0,0,c.width,c.height);
+            todo.push({a:a,ctx:a.cx,k:a.res,x:(r.w/2-V[0])*a.res,y:(r.gy-V[1])*a.res});
         }
         // Les invités (la meute de renards) passent dans le même rendu : une seule relecture par image
         for(i=guests.length-1;i>=0;i--){var more=guests[i](dt);if(more)todo=todo.concat(more);else guests.splice(i,1);}
         adapt(dt);
         if(todo.length)paint(todo);
-        use=use&&!dead;
-        for(i=0;i<list.length;i++)show(list[i],use);
+        for(i=0;i<list.length;i++)show(list[i],true);
     }
     // Bascule entre le dessin animé (canvas) et l'image d'origine
     function show(a,anim){
         if(a.gl===anim)return;a.gl=anim;
         a.img.style.visibility=anim?'hidden':'';a.canvas.style.display=anim?'':'none';
-        if(anim)a.img.style.transform='';
     }
     function start(){
         if(running)return;running=true;last=performance.now();

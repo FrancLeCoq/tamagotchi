@@ -23,6 +23,41 @@ const Minigames = {
         var badge=document.getElementById('mg-title-cd');if(badge)badge.classList.add('hidden');
     },
 
+    // ═══ HORLOGE COMMUNE ═══
+    // Appelle tick(t,dt) à chaque image (temps de jeu en ms) jusqu'à la fin de la partie.
+    // Une seule horloge à la fois : fermer ou relancer un jeu arrête la précédente, rien ne peut s'accumuler.
+    // Appli en arrière-plan ou téléphone qui bloque : la partie attend, elle ne rattrape pas son retard d'un coup.
+    _clock:function(duration,tick,end){
+        var self=this,id=this._run=(this._run||0)+1,last=0,t=0,shown=-1,timerEl=document.getElementById('mg-timer');
+        if(typeof Puppet!=='undefined')Puppet.focus(document.getElementById('minigame-screen')); // la scène derrière se repose
+        this._startTitleCD(Math.round(duration/1000));
+        requestAnimationFrame(function frame(now){
+            if(id!==self._run||!self.active)return;
+            var dt=last?Math.min(100,Math.max(0,now-last)):0;last=now;t+=dt;
+            if(t>=duration){self.active=false;self._stopTitleCD();end();return;}
+            var tenth=Math.floor(t/100);
+            if(tenth!==shown){
+                shown=tenth;var pct=(1-t/duration)*100;
+                timerEl.style.width=pct+'%';timerEl.style.background=pct>30?'#2ecc71':pct>10?'#f39c12':'#e74c3c';
+                self._updateTitleCD(pct,Math.ceil((duration-t)/1000));
+            }
+            tick(t,dt);
+            requestAnimationFrame(frame);
+        });
+    },
+    // Tire dans un sac mélangé : chaque série contient tout, une fois chacun
+    _bag:function(all){
+        var bag=[],prev=null;
+        return function(){
+            if(!bag.length){
+                bag=all.slice();
+                for(var i=bag.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),x=bag[i];bag[i]=bag[j];bag[j]=x;}
+                if(bag[bag.length-1]===prev)bag.reverse();
+            }
+            return prev=bag.pop();
+        };
+    },
+
     startPlay(onComplete) {
         this.onComplete=onComplete;
         document.getElementById('minigame-title').textContent=I18n.t('mg_grains_title');
@@ -46,11 +81,10 @@ const Minigames = {
         document.getElementById('mg-start').addEventListener('click',function(){self.startCatchGame();});
     },
     startCatchGame() {
-        this.active=true; this.score=0; var timeLeft=60000;
-        this._startTitleCD(60);
+        this.active=true; this.score=0;
         var area=document.getElementById('minigame-area');
         area.innerHTML='<div class="mini-score" id="mg-score">0</div><div class="mini-timer-bar" id="mg-timer" style="width:100%"></div><div class="mini-field catch-field" id="mg-field"><div class="catch-coq" id="catch-coq">🐔</div></div>';
-        var field=document.getElementById('mg-field'), scoreEl=document.getElementById('mg-score'), timerEl=document.getElementById('mg-timer'), coq=document.getElementById('catch-coq');
+        var field=document.getElementById('mg-field'), scoreEl=document.getElementById('mg-score'), coq=document.getElementById('catch-coq');
         var self=this;
         var coqX=50; // percent
         coq.style.left=coqX+'%';
@@ -68,41 +102,31 @@ const Minigames = {
         field.addEventListener('mousedown',function(e){dragging=true;moveTo(e.clientX);});
         field.addEventListener('mousemove',function(e){if(dragging)moveTo(e.clientX);});
         field.addEventListener('mouseup',function(){dragging=false;});
-        // Falling food
-        var items=[];
-        this._spawnIv=setInterval(function(){
-            if(!self.active)return;
-            var pool=['🌽','🌾','🥖','🧀','🍞','💀','☠️'];
-            var em=pool[Math.floor(Math.random()*pool.length)];
-            var bad=(em==='💀');var poison=(em==='☠️');
-            var it=document.createElement('div');
-            it.className='catch-item';it.textContent=em;
-            it.style.left=(8+Math.random()*84)+'%';it.style.top='-8%';
-            field.appendChild(it);items.push({el:it,y:-8,x:parseFloat(it.style.left),bad:bad,poison:poison});
-        },700);
-        var st=Date.now();
-        this._interval=setInterval(function(){
-            if(!self.active)return;
-            var e=Date.now()-st, pct=Math.max(0,(1-e/timeLeft)*100);
-            timerEl.style.width=pct+'%';timerEl.style.background=pct>30?'#2ecc71':pct>10?'#f39c12':'#e74c3c';
-            self._updateTitleCD(pct,Math.ceil((timeLeft-e)/1000));
-            // Move items down
+        // La nourriture tombe toujours à la même vitesse, et un aliment part à intervalle fixe
+        var EVERY=700,SPEED=.044; // ms entre deux aliments ; % de la hauteur par ms
+        var items=[],sent=0,H=field.clientHeight||340,draw=this._bag(['🌽','🌾','🥖','🧀','🍞','💀','☠️']);
+        this._clock(60000,function(t,dt){
+            if(t>=(sent+1)*EVERY){
+                sent++;
+                var em=draw(),it=document.createElement('div');
+                it.className='catch-item';it.textContent=em;
+                var x=8+Math.random()*84;it.style.left=x+'%';
+                field.appendChild(it);items.push({el:it,y:-8,x:x,bad:em==='💀',poison:em==='☠️'});
+            }
             for(var i=items.length-1;i>=0;i--){
-                var o=items[i];o.y+=2.2;o.el.style.top=o.y+'%';
-                // Catch detection near bottom (coq at ~88%)
+                var o=items[i];o.y+=SPEED*dt;
+                // Attrapé près du bas (coq à ~88%)
                 if(o.y>=80&&o.y<=95&&Math.abs(o.x-coqX)<12){
-                    if(o.poison){
-                        // POISON attrapé = perdu !
-                        self.active=false;clearInterval(self._interval);clearInterval(self._spawnIv);
-                        self._poisoned=true;self.endCatchGame();return;
+                    if(o.poison){ // POISON attrapé = perdu !
+                        self.active=false;self._stopTitleCD();self._poisoned=true;self.endCatchGame();return;
                     }
                     if(o.bad){self.score=Math.max(0,self.score-2);}else{self.score++;}
                     scoreEl.textContent=self.score;o.el.remove();items.splice(i,1);continue;
                 }
-                if(o.y>105){o.el.remove();items.splice(i,1);}
+                if(o.y>105){o.el.remove();items.splice(i,1);continue;}
+                o.el.style.transform='translate3d(-50%,'+(o.y*H/100).toFixed(1)+'px,0)';
             }
-            if(e>=timeLeft){self.active=false;clearInterval(self._interval);clearInterval(self._spawnIv);self._stopTitleCD();self.endCatchGame();}
-        },50);
+        },function(){self.endCatchGame();});
     },
     endCatchGame() {
         var area=document.getElementById('minigame-area');
@@ -277,47 +301,42 @@ const Minigames = {
     },
 
     close() {
-        this.active=false; clearTimeout(this.timer); clearInterval(this._interval);
-        if(this._spawnIv)clearInterval(this._spawnIv);
+        this.active=false; this._run=(this._run||0)+1; clearTimeout(this.timer); clearInterval(this._interval);
         this._stopTitleCD();
         document.getElementById('minigame-screen').classList.add('hidden');
     },
 
     // ─── Tap Game ──────────────────────────────────────
     startTapGame() {
-        this.active=true; this.score=0; let timeLeft=30000;
-        this._startTitleCD(30);
+        this.active=true; this.score=0;
         const area=document.getElementById('minigame-area');
         area.innerHTML=`<div class="mini-score" id="mg-score">0</div><div class="mini-timer-bar" id="mg-timer" style="width:100%"></div><div class="mini-field" id="mg-field"></div>`;
-        const field=document.getElementById('mg-field'), scoreEl=document.getElementById('mg-score'), timerEl=document.getElementById('mg-timer');
-
+        const field=document.getElementById('mg-field'), scoreEl=document.getElementById('mg-score');
+        // Un aliment par seconde, du début à la fin, que le précédent ait été attrapé ou non
+        const BEAT=1000, draw=this._bag(['🌾','🌽','🥖','🧀','💀']);
+        let beat=-1, current=null, px=50, py=50;
         const spawn=()=>{
-            if(!this.active) return;
-            field.querySelectorAll('.mini-target').forEach(t=>t.remove());
-            const t=document.createElement('div'); t.className='mini-target';
-            const emojis=['🌾','🌽','🥖','🧀','💀'], emoji=emojis[Math.floor(Math.random()*emojis.length)];
+            if(current)current.remove();
+            const t=current=document.createElement('div'), emoji=draw();
             const pts=emoji==='💀'?-2:(emoji==='🌾'?1:2);
-            t.textContent=emoji; t.style.left=(10+Math.random()*70)+'%'; t.style.top=(10+Math.random()*70)+'%';
-            t.addEventListener('click',(e)=>{
-                e.stopPropagation(); this.score=Math.max(0,this.score+pts); scoreEl.textContent=this.score;
+            // Jamais au même endroit deux fois de suite
+            let x,y;do{x=5+Math.random()*75;y=5+Math.random()*65;}while(Math.abs(x-px)<22&&Math.abs(y-py)<28);
+            px=x;py=y;
+            t.className='mini-target'; t.textContent=emoji; t.style.left=x+'%'; t.style.top=y+'%';
+            t.style.animationDuration=BEAT+'ms';
+            // pointerdown : compte dès que le doigt touche, même s'il glisse un peu
+            t.addEventListener('pointerdown',(e)=>{
+                e.stopPropagation(); if(!this.active||!t.isConnected)return;
+                this.score=Math.max(0,this.score+pts); scoreEl.textContent=this.score;
                 t.remove(); Renderer.haptic(pts>0?'light':'medium');
                 const fl=document.createElement('div'); fl.className='float-item';
                 fl.textContent=pts>0?'+'+pts:''+pts; fl.style.color=pts>0?'#2ecc71':'#e74c3c';
                 fl.style.left=t.style.left; fl.style.top=t.style.top; fl.style.fontSize='18px'; fl.style.fontWeight='700';
                 field.appendChild(fl); setTimeout(()=>fl.remove(),1000);
-                if(this.active) setTimeout(spawn,200);
             });
             field.appendChild(t);
-            this.timer=setTimeout(()=>{if(this.active){t.remove();spawn();}},1500);
         };
-        const st=Date.now();
-        this._interval=setInterval(()=>{
-            const e=Date.now()-st, pct=Math.max(0,(1-e/timeLeft)*100);
-            timerEl.style.width=pct+'%'; timerEl.style.background=pct>30?'#2ecc71':pct>10?'#f39c12':'#e74c3c';
-            this._updateTitleCD(pct,Math.ceil((timeLeft-e)/1000));
-            if(e>=timeLeft){this.active=false;clearInterval(this._interval);this._stopTitleCD();this.endTapGame();}
-        },50);
-        spawn();
+        this._clock(30000,(t)=>{const b=Math.floor(t/BEAT);if(b!==beat){beat=b;spawn();}},()=>this.endTapGame());
     },
     endTapGame() {
         const area=document.getElementById('minigame-area');
