@@ -228,7 +228,7 @@ var I18n = {
         // ─── Minigames (Attrape les grains) ───
         mg_grains_title:       {en:'Catch the grains! 🌾',               fr:'Attrape les grains ! 🌾'},
         mg_grains_h:           {en:'Catch the grains',                   fr:'Attrape les grains'},
-        mg_grains_p:           {en:'Tap the food that appears!<br>🌾 = +1 · 🌽🥖🧀 = +2 · 🐛 = penalty<br>Each item caught fills the <b>Play</b> gauge 🎮', fr:'Tape sur les aliments qui apparaissent !<br>🌾 = +1 · 🌽🥖🧀 = +2 · 🐛 = malus<br>Chaque aliment attrapé remplit la jauge <b>Jeu</b> 🎮'},
+        mg_grains_p:           {en:'Tap the food that appears!<br>🌾 = +1 · 🌽🥖🧀 = +2 · 💀 = penalty<br>Each item caught fills the <b>Play</b> gauge 🎮', fr:'Tape sur les aliments qui apparaissent !<br>🌾 = +1 · 🌽🥖🧀 = +2 · 💀 = malus<br>Chaque aliment attrapé remplit la jauge <b>Jeu</b> 🎮'},
         mg_go:                 {en:'Let\u2019s go! 🐓',                   fr:'C\u2019est parti ! 🐓'},
         mg_grains_score:       {en:'Score: {s}',                         fr:'Score : {s}'},
         mg_grains_result:      {en:'🎮 +{j}% play gauge',                fr:'🎮 +{j}% jauge jeu'},
