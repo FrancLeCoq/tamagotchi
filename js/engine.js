@@ -1,10 +1,10 @@
 const Engine = {
     STAGES: [
-        { id:0, nom:'Poussin',    nk:'stage_chick',  hnk:'stage_chick_f',  emoji:'🐣', heures:24,  depletion:1.6, size:104,  sprite:'assets/sprites/poussin.png', spriteSad:'assets/sprites/poussin_triste.png', hen:'assets/sprites/poule_poussin.png', henName:'Poussinette' },
-        { id:1, nom:'Petit Coq',  nk:'stage_little', hnk:'stage_little_f', emoji:'🐤', heures:48,  depletion:1.512, size:150, sprite:'assets/sprites/petit_coq.png', spriteSad:'assets/sprites/petit_coq_triste.png', hen:'assets/sprites/poule_petite.png',  henName:'Cocotte' },
-        { id:2, nom:'Coq Ado',    nk:'stage_teen',   hnk:'stage_teen_f',   emoji:'🐔', heures:72,  depletion:1.296, size:156, sprite:'assets/sprites/coq_ado.png', spriteSad:'assets/sprites/coq_ado_triste.png', hen:'assets/sprites/poule_ado.png',     henName:'Poulette' },
-        { id:3, nom:'Coq Adulte', nk:'stage_adult',  hnk:'stage_adult_f',  emoji:'🐓', heures:168, depletion:1.08, size:155, sprite:'assets/sprites/coq_adulte.png', spriteSad:'assets/sprites/coq_adulte_triste.png', hen:'assets/sprites/poule_adulte.png',  henName:'Françoise' },
-        { id:4, nom:'Coq Vieux',  nk:'stage_old',    hnk:'stage_old_f',    emoji:'👴', heures:null,depletion:1.6, size:169, sprite:'assets/sprites/coq_vieux.png', spriteSad:'assets/sprites/coq_vieux_triste.png', hen:'assets/sprites/poule_vieille.png', henName:'Mamie Plume' },
+        { id:0, nom:'Poussin',    nk:'stage_chick',  hnk:'stage_chick_f',  emoji:'🐣', heures:24,  depletion:1.6, size:104,  sprite:'assets/sprites/poussin.png', hen:'assets/sprites/poule_poussin.png', henName:'Poussinette' },
+        { id:1, nom:'Petit Coq',  nk:'stage_little', hnk:'stage_little_f', emoji:'🐤', heures:48,  depletion:1.512, size:150, sprite:'assets/sprites/petit_coq.png', hen:'assets/sprites/poule_petite.png',  henName:'Cocotte' },
+        { id:2, nom:'Coq Ado',    nk:'stage_teen',   hnk:'stage_teen_f',   emoji:'🐔', heures:72,  depletion:1.296, size:156, sprite:'assets/sprites/coq_ado.png', hen:'assets/sprites/poule_ado.png',     henName:'Poulette' },
+        { id:3, nom:'Coq Adulte', nk:'stage_adult',  hnk:'stage_adult_f',  emoji:'🐓', heures:168, depletion:1.08, size:155, sprite:'assets/sprites/coq_adulte.png', hen:'assets/sprites/poule_adulte.png',  henName:'Françoise' },
+        { id:4, nom:'Coq Vieux',  nk:'stage_old',    hnk:'stage_old_f',    emoji:'👴', heures:null,depletion:1.6, size:169, sprite:'assets/sprites/coq_vieux.png', hen:'assets/sprites/poule_vieille.png', henName:'Mamie Plume' },
     ],
     FOODS: [
         { id:'grain',   nom:'Grain',    nk:'food_grain',    emoji:'🌾', faim:20, bonheur:5,  energie:0,  sante:0 },
@@ -113,16 +113,16 @@ const Engine = {
         return elapsed >= s.heures;
     },
 
-    // Check if pet should show sad sprite
+    // Francis a-t-il du chagrin ?
     isSad(pet) {
         if(!pet) return false;
-        // Show sad sprite when bonheur < 40% OR any critical gauge
+        // Bonheur sous 50 %, ou une jauge critique
         return pet.bonheur < 50 || pet.faim < 10 || pet.energie < 10 || pet.sante < 10 || (pet.hygiene||50) < 10;
     },
 
+    // Une seule image par stade : la tristesse se joue sur le visage (Puppet, setMood)
     getSpriteForPet(pet) {
-        var stage = this.STAGES[pet.stade];
-        return this.isSad(pet) ? stage.spriteSad : stage.sprite;
+        return this.STAGES[pet.stade].sprite;
     },
 
     createPet(name) {
@@ -210,7 +210,7 @@ const Engine = {
         if(pet.bonheur<50) return 'triste';
         return 'ok';
     },
-    // Mood for SPRITE (sad sprite only when really low)
+    // Attitude du corps (seulement quand une jauge est vraiment basse)
     getSpriteMood(pet){
         if(pet.isSleeping) return 'sleeping';
         if(pet.sante<15) return 'malade';
