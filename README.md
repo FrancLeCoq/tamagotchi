@@ -1,6 +1,6 @@
 # 🐓 Francis le Coq — Tamagotchi Telegram Mini App
 
-A full Tamagotchi-style game playable directly inside Telegram. Raise **Francis**, a French rooster with his blue beret, glasses and his 1-Franc coin — feed him, play with him, keep him healthy, watch him evolve, and survive random events.
+A full Tamagotchi-style game playable directly inside Telegram. Raise **Francis**, a French rooster with his blue beret and glasses — feed him, play with him, keep him healthy, watch him evolve, and survive random events.
 
 <p align="center">
   <img src="assets/sprites/coq_adulte.png" width="200" alt="Francis le Coq">

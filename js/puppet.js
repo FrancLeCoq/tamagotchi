@@ -2,7 +2,7 @@
 // PUPPET — Anime les personnages à partir de leur image unique.
 //
 // Chaque dessin est posé sur un maillage relié à des "os" (corps, tête, queue,
-// aile, pièce, pattes articulées) décrits dans puppet_rigs.js, puis déformé par
+// aile, panier, pattes articulées) décrits dans puppet_rigs.js, puis déformé par
 // la carte graphique (WebGL). Un seul contexte WebGL sert pour tout le jeu.
 // Sans WebGL, la même animation est rejouée en simplifié sur l'image d'origine.
 //
@@ -15,7 +15,7 @@
 var Puppet=(function(){
     var TAU=Math.PI*2;
     // Emplacements des os envoyés à la carte graphique
-    var BODY=0,HEAD=1,TAIL=2,WING=3,COIN=4,LEG=5,NB=17;
+    var BODY=0,HEAD=1,TAIL=2,WING=3,PROP=4,LEG=5,NB=17;
 
     function clamp(v,a,b){return v<a?a:(v>b?b:v);}
     function ss(a,b,x){var t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
@@ -47,7 +47,7 @@ var Puppet=(function(){
     function weights(r,x,y){
         var lim=1;
         if(r.split){var bx=r.split[0]+(r.split[2]-r.split[0])*ss(r.split[1]-12,r.split[1]+12,y);lim=ss(bx-11,bx+6,x);if(r.split[3])lim=Math.max(lim,ss(r.split[3]+10,r.split[3]-10,y));}
-        var head=r.neck?ss(r.neck[2],r.neck[3],y)*lim:0,tail=0,wing=0,coin=0,d;
+        var head=r.neck?ss(r.neck[2],r.neck[3],y)*lim:0,tail=0,wing=0,prop=0,d;
         if(r.tail){
             tail=ss(0,r.tail[4],(x-r.tail[0])*r.tail[2]+(y-r.tail[1])*r.tail[3]);
             if(r.split)tail*=1-lim;
@@ -57,16 +57,15 @@ var Puppet=(function(){
             d=Math.sqrt(Math.pow((x-r.wing[0])/r.wing[2],2)+Math.pow((y-r.wing[1])/r.wing[3],2));
             wing=(1-ss(.6,1.2,d))*ss(.1,.85,Math.sqrt(Math.pow(x-r.wing[4],2)+Math.pow(y-r.wing[5],2))/(r.wing[2]+r.wing[3]));
         }
-        if(r.coin){d=Math.sqrt(Math.pow(x-r.coin[0],2)+Math.pow(y-r.coin[1],2))/r.coin[2];coin=1-ss(1.03,1.95,d);}
-        if(r.basket){var bb=y<430?150+(y-400)*.5:165-(y-430)*.2;coin=ss(352,392,y)*ss(bb+8,bb-12,r.left?r.w-x:x);}
+        if(r.basket){var bb=y<430?150+(y-400)*.5:165-(y-430)*.2;prop=ss(352,392,y)*ss(bb+8,bb-12,r.left?r.w-x:x);}
         if(r.gun)tail=ss(r.gun[1],r.gun[0],x);
         var f=0;
         if(r.face){d=Math.sqrt(Math.pow(x-r.face[0],2)+Math.pow(y-r.face[1],2))/r.face[2];f=(1-ss(0,1,d))*head;}
         var wave=tail*tail;
         if(r.kind==='ghost')wave=ss(260,570,y)*ss(4,80,x-(75+(y-115)*.417))+ss(290,430,y)*ss(150,90,x);
         if(r.gun)wave=0;
-        head*=1-coin;tail*=(1-head)*(1-coin);wing*=(1-head)*(1-tail*.6)*(1-coin);
-        return {w:[[BODY,Math.max(0,1-head-tail-wing-coin)],[HEAD,head],[TAIL,tail],[WING,wing],[COIN,coin]],face:f,wave:wave};
+        head*=1-prop;tail*=(1-head)*(1-prop);wing*=(1-head)*(1-tail*.6)*(1-prop);
+        return {w:[[BODY,Math.max(0,1-head-tail-wing-prop)],[HEAD,head],[TAIL,tail],[WING,wing],[PROP,prop]],face:f,wave:wave};
     }
 
     function buildMesh(r){
@@ -190,8 +189,7 @@ var Puppet=(function(){
         if(r.gun)put(TAIL,115,330,115+(p.gx||0)*u,330+(p.gy||0)*u,p.gr||0,1,1);
         else if(r.tail)put(TAIL,r.tail[0],r.tail[1],apX(BODY,r.tail[0],r.tail[1]),apY(BODY,r.tail[0],r.tail[1]),p.br+p.tr,1,1);
         if(r.wing)put(WING,r.wing[4],r.wing[5],apX(BODY,r.wing[4],r.wing[5]),apY(BODY,r.wing[4],r.wing[5]),p.br+p.wr,1+p.ws,1+p.ws);
-        if(r.coin)put(COIN,r.coin[3],r.coin[4],apX(HEAD,r.coin[3],r.coin[4]),apY(HEAD,r.coin[3],r.coin[4]),(p.br*.55+p.hr)*.35+p.cr,1,1);
-        if(r.basket)put(COIN,r.basket[0],r.basket[1],apX(BODY,r.basket[0],r.basket[1]),apY(BODY,r.basket[0],r.basket[1]),p.br*.3+p.cr,1,1);
+        if(r.basket)put(PROP,r.basket[0],r.basket[1],apX(BODY,r.basket[0],r.basket[1]),apY(BODY,r.basket[0],r.basket[1]),p.br*.3+p.cr,1,1);
         for(i=0;i<r.legs.length;i++){
             var g=r.legs[i],f=p.feet[i],b=LEG+i*3;
             var hx=apX(BODY,g.hip[0],g.hip[1]),hy=apY(BODY,g.hip[0],g.hip[1]),ax=g.a[0]+f.x*u,ay=g.a[1]+f.y*u;
@@ -365,7 +363,7 @@ var Puppet=(function(){
         var human=this.rig&&(this.rig.kind==='biped'||this.rig.kind==='ghost');
         // Oiseau : la tête bouge par à-coups vifs. Humain : mouvements amples et doux.
         this.sp={hr:new Spring(human?.9:3.8,.85),fx:new Spring(human?1:4.2,.9),fy:new Spring(human?1:4.2,.9),hx:new Spring(human?.9:3.8,.85),hy:new Spring(human?.9:3.8,.85),
-            tail:new Spring(2.1,.32),tailY:new Spring(2.4,.3),coin:new Spring(1.5,.16),squash:new Spring(3.6,.26),wave:new Spring(1,1)};
+            tail:new Spring(2.1,.32),tailY:new Spring(2.4,.3),prop:new Spring(1.5,.16),squash:new Spring(3.6,.26),wave:new Spring(1,1)};
         this.wave=0;this.slow=human;
     }
     Actor.prototype={
@@ -385,8 +383,8 @@ var Puppet=(function(){
         talk:function(sec){this.talkT=sec||1.4;},
         // Position du bec par rapport au centre de l'image, en pixels CSS
         mouth:function(){
-            var r=this.rig,c=r&&r.coin,k=this.k||0;if(!c)return {x:0,y:0};
-            return {x:(c[3]-r.w/2)*k*this.facing,y:(c[4]-r.h/2)*k};
+            var r=this.rig,c=r&&r.beak,k=this.k||0;if(!c)return {x:0,y:0};
+            return {x:(c[0]-r.w/2)*k*this.facing,y:(c[1]-r.h/2)*k};
         },
         poke:function(){this.sp.squash.v+=2.1;this.blink=0;this.nextSac=0;},
         // Fait marcher l'élément du DOM el de x0 à x1 (px écran), puis appelle done
@@ -470,7 +468,7 @@ var Puppet=(function(){
             // Queue et pièce suivent avec un temps de retard
             var tl=p.br*1.6;p.tr+=clamp(sp.tail.step(tl,dt)-tl,-.4,.4);
             tl=p.by-p.jump;p.tr+=clamp((tl-sp.tailY.step(tl,dt))*.007,-.35,.35);
-            var hx=p.bx+p.hx+(p.br+p.hr)*110;p.cr+=clamp((hx-sp.coin.step(hx,dt))*.011,-.3,.3);
+            var hx=p.bx+p.hx+(p.br+p.hr)*110;p.cr+=clamp((hx-sp.prop.step(hx,dt))*.011,-.3,.3);
             if(r.basket)p.cr*=.6;
 
             // Clignement
