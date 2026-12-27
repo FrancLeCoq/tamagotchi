@@ -190,6 +190,9 @@ var App={
             var frameH=vh;
             var frameW=Math.round(frameH*RATIO);
             if(frameW>vw){frameW=vw;frameH=Math.round(frameW/RATIO);}
+            // Fenêtre très basse (ou téléphone couché) : le cadre reste assez large pour tous les boutons
+            if(frameW<300)frameW=Math.min(vw,300);
+            vw=frameW;
             h.style.background='#000';
             h.style.display='flex';
             h.style.alignItems='center';
@@ -207,6 +210,7 @@ var App={
             h.style.background='';h.style.display='';h.style.alignItems='';h.style.justifyContent='';
             b.style.width='';b.style.height='';b.style.margin='';b.style.boxShadow='';b.style.transform='';b.style.borderRadius='';b.style.maxWidth='';
         }
+        b.classList.toggle('etroit',vw<386);b.classList.toggle('mini',vw<336); // tailles réduites, voir css/style.css
     },
     // SVG cadenas — rendu identique sur tous les appareils (l'emoji 🔓 est ambigu sur Android)
     _lockSVG:function(open){
