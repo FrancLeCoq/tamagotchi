@@ -27,6 +27,13 @@ var Weather={
         if(typeof World==='undefined'||!World.start())this.plain();
     },
 
+    // Décor vivant derrière l'écran d'accueil, à l'heure qu'il est chez le joueur
+    welcome:function(){
+        var d=new Date();this.startTime=Date.now();this.startHour=d.getHours()+d.getMinutes()/60;
+        this._day0=Math.floor(Date.now()/864e5);this._settle=true;
+        if(typeof World!=='undefined')World.start('splash');
+    },
+
     // ═══ Sans WebGL (ou s'il s'arrête en route) : ciel, soleil et nuages en HTML, pluie sur un canvas ═══
     plain:function(){
         if(this._plain)return;this._plain=true;
@@ -116,12 +123,12 @@ var Weather={
         // rafales
         this._t=(this._t||0)+dt;var T=this._t,g=.55+.3*Math.sin(T*.61)+.25*Math.sin(T*1.37+1)+.12*Math.sin(T*3.1);
         n.gust=n.wind*Math.max(.15,g);n.blow+=dt*(.012+.075*n.gust);
-        // éclairs : deux ou trois battements, puis le noir
+        // éclairs : deux battements espacés, sans jamais blanchir tout l'écran
         n.flash*=Math.exp(-dt*9);
         if(n.storm>.4){
             this._bolt=(this._bolt===undefined?2:this._bolt)-dt;
-            if(this._bolt<=0){this._bolt=(this._forcedRain?1.6:3.5)+Math.random()*(this._forcedRain?3:7);this._beats=2+Math.floor(Math.random()*2);this._beat=0;n.boltX=.12+.76*Math.random();if(typeof Ambiance!=='undefined')Ambiance.bolt(n.boltX);if(typeof Renderer!=='undefined'&&Renderer.thunder)Renderer.thunder();}
-            if(this._beats>0){this._beat-=dt;if(this._beat<=0){n.flash=.6+Math.random()*.5;this._beats--;this._beat=.07+Math.random()*.12;}}
+            if(this._bolt<=0){this._bolt=(this._forcedRain?1.6:3.5)+Math.random()*(this._forcedRain?3:7);this._beats=2;this._beat=0;n.boltX=.12+.76*Math.random();if(typeof Ambiance!=='undefined')Ambiance.bolt(n.boltX);if(typeof Renderer!=='undefined'&&Renderer.thunder)Renderer.thunder();}
+            if(this._beats>0){this._beat-=dt;if(this._beat<=0){n.flash=this._beats>1?.42:.8;this._beats--;this._beat=.16+Math.random()*.1;}}
         }
         this._settle=false;
         this._shine();
@@ -164,7 +171,7 @@ var Weather={
         L.night=h>=20.2||h<5.2?1:(h>=19?(h-19)/1.2:(h<6.4?1-(h-5.2)/1.2:0));
         var direct=(1-.72*gray)*(.35+.65*Math.min(1,up*4)),d=[x*.8,-(.3+.5*up),.6],q=Math.sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]);
         L.dir=[d[0]/q,d[1]/q,d[2]/q];
-        var lift=1.1+.12*L.night; // les personnages ressortent un peu du décor, surtout la nuit
+        var lift=1.1+.26*L.night; // les personnages ressortent un peu du décor, surtout la nuit
         L.sun=sc(mix(c[5],sc([.95,1,1.08],lum(c[5])),gray*.6),direct*lift);
         L.sky=sc(dull(c[6],gray*.6,[.95,1,1.08]),(1+.08*gray)*lift);L.ground=mix(sc(c[7],1-.1*gray),sc(L.sky,.92),n.snowed*.8);L.rim=sc(c[8],1-.45*gray);
         // au crépuscule, le ciel éclaire encore un peu quand ni le soleil ni la lune ne sont là

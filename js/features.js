@@ -117,6 +117,7 @@ var Features = {
     // Génère des tornades mobiles (sans rotation) sur tout l'écran, pour durationMs
     _spawnTornadoes:function(scene,count,durationMs){
         if(!scene)return;
+        if(typeof World!=='undefined'&&World.on){Ambiance.tornado(3,(durationMs||10000)/1000);return;} // de vraies trombes, dans js/ambiance.js
         var rect=scene.getBoundingClientRect();
         var W=rect.width||320,H=rect.height||320;
         for(var i=0;i<count;i++){

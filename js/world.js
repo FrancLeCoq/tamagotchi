@@ -38,7 +38,7 @@ var World=(function(){
       'vec3 c=mix(low,top,lit);',
       // liseré quand le soleil passe derrière
       'float s=length(p-S.xy)/R.x;c+=SC*S.w*(1.-V.w)*(1.-d)*exp(-s*4.5)*1.1;',
-      'c+=vec3(.62,.68,.95)*X.z*(.3+.9*exp(-abs(p.x/R.x-V.y)*3.4))*(.35+.65*lit);',
+      'c+=vec3(.55,.62,.92)*X.z*(.14+.8*exp(-abs(p.x/R.x-V.y)*4.))*(.3+.7*lit);',
       'return vec4(c,d*(.94-.2*(1.-W.x))*ss(-.02,.14,e));}',
 
     'vec3 sky(vec2 p){',
@@ -66,7 +66,7 @@ var World=(function(){
       // voiles d'altitude, puis nuages
       'float z=1./(e+.32);float ci=texture2D(N,vec2((p.x/R.x-.5)*z*.16+W.y*.5,z*.62)).r*texture2D(N,vec2((p.x/R.x-.5)*z*.5+W.y*.6,z*1.6)).g;c=mix(c,mix(c,vec3(1.),.5)+SC*.05*V.z,ss(.26,.52,ci)*.5*(1.-Y.x*.8)*ss(0.,.3,e));',
       'vec4 k=clouds(p,e);c=mix(c,k.rgb,k.a);',
-      'c+=vec3(.4,.46,.72)*X.z*(.25+.6*exp(-abs(p.x/R.x-V.y)*3.));',
+      'c+=vec3(.36,.42,.68)*X.z*(.12+.5*exp(-abs(p.x/R.x-V.y)*4.));',
       'return c;}',
 
     // ── Vent : les feuillages se déforment d'autant plus qu'ils sont hauts ──
@@ -95,17 +95,17 @@ var World=(function(){
         'float sh=ss(.6-.26*W.x,.78-.2*W.x,texture2D(N,g*.16+vec2(W.y*1.4,.2)).r);q*=1.-.3*sh*V.z*(1.-V.w)*open;',
         // terre mouillée, puis neige : elle garde le relief du dessin et coiffe les feuillages
         'q=mix(q,q*q*1.05+q*.18,.5*X.x);',
-        'float up=1.-texture2D(L,(i+w-vec2(0.,7.))/vec2(933.,1400.)).a,uy=lum(texture2D(L,(i+w-vec2(0.,6.))/vec2(933.,1400.)).rgb),n1=texture2D(N,i*.006).g,n2=texture2D(N,i*.021).b;',
-        'float field=max(ss(.36,.6,y),ss(925.,965.,i.y)*ss(.12,.36,y))*.93,crown=max(up,ss(.05,.2,uy-y))*.95,dust=ss(.5,.8,n1*.8+n2*.2)*.5,sn=clamp(max(max(field,crown),dust)*ss(.0,.45,X.y*1.5-n1*.55),0.,1.);',
-        'if(F>.5)sn*=.97;q=mix(q,vec3(.93,.97,1.05)*(.74+.4*y)+.03*(n2-.5),sn*ss(0.,.75,X.y));',
-        // flaques : un morceau de ciel posé dans l'herbe
-        'float pq=texture2D(N,g*vec2(.55,1.05)+.13,2.6).r,pu=ss(.64-.05*X.x,.67-.05*X.x,pq)*ss(.35,.8,X.x)*ss(.5,.85,z)*(1.-X.y)*(1.-F);',
+        'if(X.y>.01){float up=1.-texture2D(L,(i+w-vec2(0.,7.))/vec2(933.,1400.)).a,uy=lum(texture2D(L,(i+w-vec2(0.,6.))/vec2(933.,1400.)).rgb),n1=texture2D(N,i*.006).g,n2=texture2D(N,i*.021).b;',
+          'float field=max(ss(.36,.6,y),ss(925.,965.,i.y)*ss(.12,.36,y))*.93,crown=max(up,ss(.05,.2,uy-y))*.95,dust=ss(.5,.8,n1*.8+n2*.2)*.5,sn=clamp(max(max(field,crown),dust)*ss(.0,.45,X.y*1.5-n1*.55),0.,1.);',
+          'q=mix(q,vec3(.93,.97,1.05)*(.74+.4*y)+.03*(n2-.5),sn*ss(0.,.75,X.y)*(1.-.03*F));}',
         'q*=G*(1.+.16*V.z*S.w);',
-        'float rip=(texture2D(N,g*vec2(1.3,5.)+vec2(T*.05,-T*.11)).g-.45)*(.35+Y.z);q=mix(q,mix(H,M,.7)*(.74+.3*rip)+.12*ss(.03,.0,abs(pq-.675+.05*X.x))*H,pu*.7);',
+        // flaques : un morceau de ciel posé dans l'herbe, que la pluie fait frémir
+        'if(X.x>.35&&F<.5&&X.y<.99){float pq=texture2D(N,g*vec2(.55,1.05)+.13,2.6).r,pu=ss(.64-.05*X.x,.67-.05*X.x,pq)*ss(.35,.8,X.x)*ss(.5,.85,z)*(1.-X.y),rip=(texture2D(N,g*vec2(1.3,5.)+vec2(T*.05,-T*.11)).g-.45)*(.35+Y.z);',
+          'q=mix(q,mix(H,M,.7)*(.74+.3*rip)+.12*ss(.03,.0,abs(pq-.675+.05*X.x))*H,pu*.7);}',
         // perspective aérienne, lumière rasante autour du soleil
         'float air=pow(1.-z,2.)*(.24+.3*W.w);q=mix(q,mix(H,M,.35)*(.92-.25*Y.x),air);',
         'float d=length(p-S.xy)/R.x;q+=SC*exp(-d*3.4)*S.w*(1.-V.w)*.34*(.3+q);',
-        'q+=q*vec3(1.1,1.2,1.5)*X.z*.9;c=mix(c,q,l.a);',
+        'q+=q*vec3(1.,1.12,1.5)*X.z*.7;c=mix(c,q,l.a);',
         'c=mix(c,c*vec3(.45,.5,.62),ss(foot,foot+B.y*.03,p.y)*.35);}',
 
       // ── Maison : ombre portée, façade, neige sur le toit, lumière aux fenêtres ──
@@ -116,7 +116,7 @@ var World=(function(){
           'if(u.x>0.&&u.x<1.&&u.y>0.&&u.y<1.){vec4 k=texture2D(K,u);if(k.a>.004){vec3 b=k.rgb/k.a;float side=(S.w>O.w?S.x:O.x)>Q.x+Q.z*.5?u.x:1.-u.x;',
             'b=mix(b,b*b*1.05+b*.12,.35*X.x);float n=texture2D(N,u*1.3).g,t=.012+.03*n;float cap=(1.-texture2D(K,u-vec2(0.,t)).a)*ss(P.z-.02,P.z-.09,u.y);',
             'b=mix(b,vec3(.95,.985,1.05)*(.97+.16*lum(b)),clamp(max(cap,e.b*ss(.1,.6,X.y*1.4-n*.5)*.93),0.,1.)*X.y);',
-            'b*=mix(G,vec3(lum(G)),.25)*(.86+.3*side*(1.-V.w*.7));b+=b*vec3(1.1,1.2,1.5)*X.z*.9;',
+            'b*=mix(G,vec3(lum(G)),.25)*(.86+.3*side*(1.-V.w*.7));b+=b*vec3(1.,1.12,1.5)*X.z*.7;',
             'b=mix(b,vec3(1.,.72,.32)*(1.05-.35*u.y+.1*n)*fl,e.r*on);c=mix(c,b,k.a);}}',
           'c+=vec3(1.,.56,.2)*e.g*on*fl*.55*(.35+c);}}',
 
@@ -125,14 +125,14 @@ var World=(function(){
       'if(S.w>.01&&V.w<.9){float a=atan(s.x,s.y);float ray=texture2D(N,vec2(a*.42,T*.006)).r*texture2D(N,vec2(a*1.15+.3,-T*.009)).g;c+=SC*ss(.16,.5,ray)*exp(-r*1.5)*ss(.03,.2,r)*S.w*(1.-V.w)*(.36-.24*ss(.3,1.1,(B.w-S.y)/R.x));}',
       'if(Y.z>.01){float k=rain(p,46.,2.3)*.5+rain(p+R.x*.3,74.,1.9)*.35;c=mix(c,mix(M,vec3(.8,.87,1.),.6)*(1.-.5*Y.x),k*min(1.2,Y.z)*.5);}',
       'if(V.x>.01){float k=flakes(p,26.,1.7)+flakes(p+7.,40.,1.5)*.8+flakes(p+19.,58.,1.3)*.6;c=mix(c,vec3(.95,.97,1.)*(1.-.45*Y.x),min(1.,k)*min(1.,V.x*1.3)*.85);}',
-      'if(W.w>.01){vec2 u=vec2(p.x/R.x*.5+W.y*1.6,p.y/R.x*.9);float n=texture2D(N,u).r*.6+texture2D(N,u*2.1+vec2(W.y,.3)).g*.4,e=(p.y-B.w)/R.x;',
+      'if(W.w>.03){vec2 u=vec2(p.x/R.x*.5+W.y*1.6,p.y/R.x*.9);float n=texture2D(N,u).r*.6+texture2D(N,u*2.1+vec2(W.y,.3)).g*.4,e=(p.y-B.w)/R.x;',
         'float b=ss(-.36,.02,e)*(1.-.75*ss(.05,.75,e));c=mix(c,mix(H,vec3(lum(H)),.45)*(.96-.2*Y.x),clamp(b*W.w*(.32+1.15*n),0.,.9));}',
       'vec2 q=p/R-.5;c*=1.-dot(q,q)*(.2+.26*Y.x);c+=(hash(p+fract(T))-.5)/160.;',
       'gl_FragColor=vec4(c,1.);}'].join('\n');
 
     var NAMES=['R','B','T','F','Z','M','H','G','SC','RC','S','O','W','X','Y','V','Q','D','P','N','L','K','E'];
     var cv=null,gl=null,U={},tex={},box=null,house=null,houseKey='',running=false,last=0,acc=0,time=0,lastBox=0,farm=false;
-    var scale=1,cost=0,slow=0,measured=0,size='';
+    var scale=1,sum=0,seen=0,before=0,vain=0,settled=false,pace=1/31,size='',home='game';
     // Fenêtres et portes [x, y, largeur, hauteur, arrondi en haut], toits en polygones (ou ['o', centre, rayons] pour un dôme),
     // en fraction de l'image ; seules les parties plus sombres que dark s'allument
     var HOUSES={
@@ -200,13 +200,13 @@ var World=(function(){
     // Où sont la scène et la maison, en pixels du canvas
     function measure(){
         var host=cv.parentNode;if(!host)return;
-        var sc=farm?host:document.getElementById('scene'),h=host.getBoundingClientRect(),s=sc.getBoundingClientRect();
+        var sc=farm||home==='splash'?host:document.getElementById('scene'),h=host.getBoundingClientRect(),s=sc.getBoundingClientRect();
         if(h.width<2||s.height<2){box=null;return;}
-        var im=!farm&&document.querySelector('#layer-building img'),b=im&&im.naturalWidth?im.getBoundingClientRect():null;
+        var im=!farm&&home==='game'&&document.querySelector('#layer-building img'),b=im&&im.naturalWidth?im.getBoundingClientRect():null;
         var desk=document.body.classList.contains('is-desktop-frame'),k=desk?s.width/933:Math.max(s.width/933,s.height/1400);
         box={w:h.width,h:h.height,top:s.top-h.top,sh:s.height,k:k,b:b&&b.width>4?[b.left-h.left,b.top-h.top,b.width,b.height]:null};
         box.hz=box.top+box.sh-(1400-(farm?600:792))*k;
-        var d=Math.min(1.6,window.devicePixelRatio||1)*scale,W=Math.max(2,Math.round(box.w*d)),H=Math.max(2,Math.round(box.h*d));
+        var d=Math.min(1.5,window.devicePixelRatio||1)*scale,W=Math.max(2,Math.round(box.w*d)),H=Math.max(2,Math.round(box.h*d));
         if(size!==W+'x'+H){size=W+'x'+H;cv.width=W;cv.height=H;gl.viewport(0,0,W,H);}
         box.d=W/box.w;
     }
@@ -228,28 +228,39 @@ var World=(function(){
     function busy(){ // un panneau couvre le jeu : inutile de dessiner à plein régime
         return !farm&&!!document.querySelector('.overlay:not(.hidden)');
     }
+    // Téléphone à la peine : le décor perd en finesse pour que Francis reste fluide.
+    // Si ça n'y change rien (écran bridé à 30 images par seconde en économie d'énergie), on revient en arrière.
+    function tune(dt){
+        sum+=dt;if(++seen<50)return;
+        var avg=sum/seen;sum=seen=0;if(!tex.L)return;
+        if(avg<.0225){before=0;return;}
+        if(before){vain=avg>before*.93?vain+1:0;if(vain>=2){scale=Math.min(1,scale/.64);settled=true;lastBox=0;return;}}
+        if(scale<=.42){settled=true;pace=1/16;return;} // en dernier recours, le décor bouge moins souvent
+        before=avg;scale=Math.max(.42,scale*.8);lastBox=0;
+    }
     function frame(now){
         if(!running)return;requestAnimationFrame(frame);
         if(document.hidden||!on()){last=0;return;}
         var dt=last?(now-last)/1000:.016;last=now;if(dt>.5)dt=.05;
         if(typeof App!=='undefined'&&App.paused)return;
-        acc+=dt;var every=api.idle?.13:1/31;if(acc<every)return;
+        if(!api.idle&&!api.fixed&&!settled&&dt<.4)tune(dt);
+        acc+=dt;var every=api.idle?.13:pace;if(acc<every)return;
         dt=Math.min(acc,.1);acc=0;time+=dt;
         Weather.tick(dt);
         if(!box||now-lastBox>400){lastBox=now;api.idle=busy();measure();}
         if(!box||!tex.N||!tex.L||(farm&&!tex.P))return;
-        draw();if(typeof Ambiance!=='undefined')Ambiance.draw(dt,box,farm);
+        draw();Ambiance.draw(dt,box,farm);
         if(!api.shown){api.shown=true;document.body.classList.add('monde');}
-        // Téléphone à la peine : on baisse d'abord la finesse du décor, jamais la fluidité de Francis
-        if(!api.idle&&!api.fixed){cost+=dt;measured++;if(measured>=45){var avg=cost/measured;if(avg>.047&&scale>.42&&++slow>1){scale=Math.max(.42,scale*.8);slow=0;lastBox=0;}else if(avg<.04)slow=0;cost=measured=0;}}
     }
     function lost(){api.on=false;api.shown=false;document.body.classList.remove('monde');if(typeof Weather!=='undefined'){Weather.lastBuildingState='';Weather.plain();}}
 
     var api={
         on:false,shown:false,idle:false,
         fixed:false, // vrai : garde la finesse maximale (captures d'écran)
-        start:function(){
-            var game=document.getElementById('game-screen');if(!game)return false;
+        // where : 'splash' pour l'écran d'accueil, sinon l'écran de jeu
+        start:function(where){
+            home=where||'game';
+            var game=document.getElementById(home+'-screen');if(!game)return false;
             if(!cv){
                 cv=document.createElement('canvas');cv.id='world';
                 var o={alpha:false,antialias:false,depth:false,stencil:false,powerPreference:'low-power'};
@@ -258,7 +269,8 @@ var World=(function(){
                 cv.addEventListener('webglcontextrestored',function(){if(program()){api.on=true;load();if(house)api.building(house.img,house.key);if(farm)api.farm(true);}});
             }
             if(!gl)return false;
-            if(!cv.parentNode)game.insertBefore(cv,game.firstChild);
+            if(cv.parentNode!==game){game.insertBefore(cv,game.firstChild);farm=false;box=null;lastBox=0;Ambiance.move(home);}
+            if(gl.isContextLost())return false; // reprendra ici dès que la carte graphique revient
             this.on=true;load();
             if(!running){running=true;last=0;requestAnimationFrame(frame);}
             return true;
@@ -276,7 +288,7 @@ var World=(function(){
             // derrière le panneau de l'enclos, l'écran de jeu garde les couleurs du moment
             var l=Weather.light,css=function(c){return 'rgb('+c.map(function(v){return Math.round(Math.min(1,v)*255);})+')';};
             document.getElementById('game-screen').style.background=open&&l.zenith?'linear-gradient('+css(l.zenith)+','+css(l.middle)+' 35%,'+css(l.horizon)+' 60%,'+css([l.land[0]*.35,l.land[1]*.5,l.land[2]*.16])+' 62%)':'';
-            farm=open;box=null;host.insertBefore(cv,host.firstChild);if(typeof Ambiance!=='undefined')Ambiance.move(open);
+            farm=open;box=null;host.insertBefore(cv,host.firstChild);Ambiance.move(open?'farm':home);
             if(open)image('assets/backgrounds/enclos.png',function(i){if(on()&&!tex.P)upload('P',i);});
         },
         // Position du soleil ou de la lune, en pixels de l'écran de jeu

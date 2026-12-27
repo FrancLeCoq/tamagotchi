@@ -700,7 +700,7 @@ html,body{font-family:ui-rounded,'SF Pro Rounded',-apple-system,system-ui,'Segoe
 body.monde .top-bar,body.monde .stats-panel,body.monde .action-row,body.monde .bottom-nav{backdrop-filter:none;-webkit-backdrop-filter:none}
 /* les bords arrondis du panneau laissent voir le ciel, pas une bande */
 body.monde .scene-container{margin-top:-20px}
-body.monde .scene>.scene-notif{padding-top:28px}
+body.monde .scene>.scene-notif{top:32px;left:12px;right:12px;padding:13px 16px;font-size:19px;border:1px solid rgba(255,255,255,.2);border-radius:20px;background:linear-gradient(180deg,rgba(24,18,60,.98),rgba(14,12,42,.96));box-shadow:0 12px 30px rgba(4,4,24,.45),inset 0 1px 0 rgba(255,255,255,.16)}
 body.monde .enclos-badge{top:30px;left:10px}
 body.monde .hud-weather{top:28px}
 .tb-clock{color:#ffe9b0!important;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05))!important;border-color:rgba(255,255,255,.18)!important;font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.2px}
@@ -742,3 +742,19 @@ body.monde .action-row{margin-top:-1px}
 .overlay-panel{background:linear-gradient(180deg,#1c2a55,#101935 46%,#0c1228);border-radius:26px 26px 0 0;border-top:1px solid rgba(255,255,255,.2);box-shadow:0 -14px 40px rgba(0,4,24,.5),inset 0 1px 0 rgba(255,255,255,.12)}
 .overlay-header{border-bottom-color:rgba(255,255,255,.1)}.overlay-header h2{font-size:18px;font-weight:800}
 .care-item{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.05));border-color:rgba(255,255,255,.14);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 3px 8px rgba(0,4,24,.28)}
+body.monde .evt-storm-dark{animation:none;opacity:.16}
+/* ce qui se passe dans la scène reste sous les jauges */
+.scene-container{z-index:1}
+
+/* Accueil : la carte flotte devant le décor vivant */
+body.monde .splash-bg{background:linear-gradient(180deg,rgba(14,10,44,.12),rgba(14,10,44,0) 30%,rgba(14,10,44,.1));z-index:0}
+.splash-card{z-index:7}
+body.monde .splash-card{background:linear-gradient(180deg,rgba(30,20,70,.74),rgba(20,14,54,.8));border-color:rgba(255,255,255,.28);border-radius:28px;box-shadow:0 18px 50px rgba(6,4,30,.5),inset 0 1px 0 rgba(255,255,255,.22);backdrop-filter:none}
+.splash-francis{width:104px;height:104px}
+.splash-title{font-family:ui-rounded,'SF Pro Rounded','Arial Black',system-ui,sans-serif;font-style:normal;background:linear-gradient(180deg,#fff3b0,#ffd21f 48%,#ff9d1a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 rgba(120,50,0,.55)) drop-shadow(0 0 14px rgba(255,190,50,.45))}
+.eg-play{position:relative;font-style:normal;border-radius:20px;box-shadow:inset 0 2px 1px rgba(255,255,255,.5),inset 0 -5px 8px rgba(0,0,0,.14),0 5px 0 rgba(20,110,50,.95),0 10px 18px rgba(4,4,30,.35)}
+.eg-play::before{content:'';position:absolute;left:4%;right:4%;top:4px;height:40%;border-radius:16px 16px 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.03));pointer-events:none}
+#btn-resume{box-shadow:inset 0 2px 1px rgba(255,255,255,.5),inset 0 -5px 8px rgba(0,0,0,.14),0 5px 0 rgba(22,78,150,.95),0 10px 18px rgba(4,4,30,.35)}
+.eg-play:active,#btn-resume:active{transform:translateY(4px);box-shadow:inset 0 2px 1px rgba(255,255,255,.4),0 1px 0 rgba(10,30,60,.8),0 4px 8px rgba(4,4,30,.35)}
+/* l'astuce flotte au bas de la prairie, sans la faire remonter */
+body.monde .hint-bar{position:relative;z-index:8;align-self:center;height:24px;margin:-32px 0 8px;padding:0 14px;line-height:23px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(90,16,34,.72);color:#ffd9cc;white-space:nowrap}

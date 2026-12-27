@@ -11,6 +11,10 @@
 //   a.setState('sad'); a.play('peck'); a.walk(px); a.look(-1)
 //   a.setMood(true)                     le visage devient triste, quelle que soit l'attitude :
 //                                       paupières, sourcils et bec déformés en direct, larmes qui coulent
+//   a.lookAt(x,y,2)                     tourne la tête vers un point (-1..1) pendant 2 secondes
+//   Puppet.setLight(l)                  lumière du moment, calculée par weather.js
+//
+// Le volume vient de assets/relief/<image>.jpg (tools/relief.py) ; sans ce fichier, le dessin reste plat.
 //
 // Un nouveau dessin sans gréement dans puppet_rigs.js s'affiche normalement, juste immobile.
 // ═══════════════════════════════════════════════════════════
@@ -584,8 +588,10 @@ var Puppet=(function(){
         'vec3 light(vec3 c,float a,vec2 p){if(u_k.y==0.||a<=0.)return c;vec3 n=texture2D(u_q,p/u_s).xyz;n.xy=n.xy*2.-1.;n.x*=u_k.y;n.y+=.004;n.z=sqrt(max(.04,1.-dot(n.xy,n.xy)));'+
         'n=vec3(n.x+n.z*v_a.z,n.y,n.z-n.x*v_a.z);n.xy=vec2(n.x*v_a.x-n.y*v_a.y,n.x*v_a.y+n.y*v_a.x);n.x*=u_L.w;n=normalize(n);'+
         'float l=dot(c,vec3(.3,.59,.11))/a,d=max(0.,(dot(n,u_L.xyz)+.22)/1.22),up=-n.y;'+
-        'float w=u_Z.x*(.55+.45*smoothstep(-.6,.5,up));c*=1.-.3*w;'+
-        'float sn=u_Z.y*smoothstep(.34,.62,up+.16*sin(p.x*.31+sin(p.y*.23)*2.)*sin(p.y*.27)-.1*(1.-u_Z.y));c=mix(c,vec3(.93,.96,1.)*a,sn);'+
+        'float w=u_Z.x*(.55+.45*smoothstep(-.6,.5,up));c*=1.-.22*w;'+
+        // la neige se pose sur les grandes surfaces tournées vers le ciel, pas sur les petits détails du visage
+        'float sn=0.;if(u_Z.y>.01){vec2 g=texture2D(u_q,p/u_s,2.3).xy*2.-1.;g.x*=u_k.y;float q=-(g.x*v_a.y+g.y*v_a.x);sn=u_Z.y*smoothstep(.28,.55,q*.8+up*.2+.1*sin(p.x*.31+sin(p.y*.23)*2.)*sin(p.y*.27)-.16*(1.-u_Z.y));}'+
+        'c=mix(c,vec3(.93,.96,1.)*a,sn);'+
         'float g=max(.1+.55*(1.-smoothstep(.04,.24,l)),w*.85)*(1.-sn);'+
         'vec3 e=mix(u_G,u_A,.5+.5*up)+u_S*d;'+
         'vec3 o=c*e;float k=max(0.,dot(n,normalize(u_L.xyz+vec3(0.,0.,1.))));o+=(u_S*pow(k,14.+46.*g)*g*(.45+.75*w))*a;'+

@@ -15,7 +15,9 @@ A full Tamagotchi-style game playable directly inside Telegram. Raise **Francis*
 - **Mini-games**: Catch the grains, Catch the food, Roost Clicker, Tic-tac-toe, Mini Sudoku, Reading
 - **Enclosure / farm**: buy hens, feed and clean the pen, collect eggs for coins
 - **Random events** with timed choices: Foxes attack, Storm, Covid19 pandemic, Chantal's visit
-- **Day / night cycle** and **weather** (sun, rain, clouds, moon) synced between the main scene and the enclosure
+- **Living world**: sky, clouds, sun, moon phases, stars, wind, shadows and puddles are computed live and shared by the splash screen, the main scene and the enclosure
+- **Living weather**: rain, thunderstorms, snow, mist, wind, rainbows and northern lights, following the real season (snow in winter, petals in spring, leaves in autumn)
+- **Characters in relief**: lit by the sun, the moon and the lightning; Francis turns his head towards your finger, walks where you tap, gets wet, shivers in the snow and jumps at thunder
 - **Housing upgrades**: Henhouse → Wooden house → Brick house → Castle → Palace → SpaceX
 - **Bilingual**: English (default) / French, switchable instantly via flag buttons
 - **$FRANC wallet gating**: connect a Solana wallet holding $FRANC to play unlimited
@@ -97,9 +99,11 @@ francis-le-coq/
 │   ├── storage.js          # Save: localStorage + Telegram CloudStorage
 │   ├── engine.js           # Game engine (stats, evolution, actions, $FRANC wallet)
 │   ├── puppet_rigs.js      # Joints of each character (body, head, tail, wing, legs…)
-│   ├── puppet.js           # Character animation engine (WebGL mesh, springs, gestures)
+│   ├── puppet.js           # Character animation engine (WebGL mesh, relief lighting, springs, gestures)
 │   ├── renderer.js         # Visual rendering (scene, pet, gauges, countdowns, effects)
-│   ├── weather.js          # Day/night cycle, weather, sky colors
+│   ├── weather.js          # Day/night cycle, climate (what the weather is) and light (how it lights everything)
+│   ├── world.js            # Live scenery (WebGL): sky, clouds, landscape in the wind, snow, puddles, buildings
+│   ├── ambiance.js         # Life in front of the scenery: rain, flakes, butterflies, birds, grass, lightning
 │   ├── weather_imgs.js     # Weather sprite data
 │   ├── farm.js             # Enclosure / hens / eggs
 │   ├── minigames.js        # Mini-games
@@ -108,11 +112,15 @@ francis-le-coq/
 │   └── app.js              # Main controller
 ├── assets/
 │   ├── sprites/            # Character sprites per stage
+│   ├── relief/             # Relief map of each character (generated, see tools/)
 │   ├── backgrounds/        # Scene + enclosure backgrounds
 │   ├── events/             # Event art (foxes, hunter, Chantal)
 │   ├── sounds/             # ferme.mp3 (ambient), rain.mp3, alarme.mp3 (events)
 │   ├── video/              # Birth video
 │   └── weather/            # Weather assets
+├── tools/
+│   ├── relief.py           # Generates assets/relief/ from the character images
+│   └── decor.py            # Cleans the scenery images and generates the cloud texture
 ├── bot/
 │   └── bot.py              # Telegram bot (launches the Mini App)
 └── README.md
@@ -138,6 +146,9 @@ francis-le-coq/
 - Pure HTML / CSS / vanilla JS — no build step, no framework.
 - Telegram-browser friendly: traditional `var` / `function` syntax, no ES modules.
 - Sprite backgrounds are pre-processed (transparent) before integration.
+- After adding or changing a character image, run `python3 tools/relief.py` (needs Pillow, NumPy, SciPy, imagequant and Node) to refresh its relief.
+- Without WebGL the game falls back to the plain sky and flat characters. On slow phones the scenery loses detail first, so that Francis stays smooth.
+- To preview a weather from the browser console: `Weather.setHour(22)` and `Weather.force={snow:1,ground:1,wind:.4}` (`null` to go back to normal).
 - Deploy by uploading the files to GitHub Pages (drag & drop via the web UI works).
 
 ## 📜 Copyright & License
