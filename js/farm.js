@@ -176,6 +176,7 @@ var Farm = {
         this.update(pet);
         document.getElementById('farm-screen').classList.remove('hidden');
         Puppet.focus(document.getElementById('farm-screen'));
+        if(typeof World!=='undefined')World.farm(true);
 
         // Preload images
         Puppet.preload('assets/sprites/poule_enclos.png');
@@ -203,6 +204,7 @@ var Farm = {
         this.isOpen=false;
         if(this.animFrame) cancelAnimationFrame(this.animFrame);
         document.getElementById('farm-screen').classList.add('hidden');
+        if(typeof World!=='undefined')World.farm(false);
     },
 
     // Une poule : x,y = coin haut-gauche de sa case ; ses pattes touchent le bas de la case
@@ -305,7 +307,7 @@ var Farm = {
         var now=performance.now(),dt=this._lastFrame?Math.min(.05,(now-this._lastFrame)/1000):.016;this._lastFrame=now;
         var isDay=Weather.getBri()>0.5;
         this.ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
-        if(!isDay){this.ctx.fillStyle='rgba(10,10,40,0.35)';this.ctx.fillRect(0,0,this.canvas.width,this.canvas.height);}
+        if(!isDay&&!(typeof World!=='undefined'&&World.on)){this.ctx.fillStyle='rgba(10,10,40,0.35)';this.ctx.fillRect(0,0,this.canvas.width,this.canvas.height);}
         this.updateHens(dt);
         this.drawHens();
         this.drawFarmPoops();
@@ -443,6 +445,7 @@ var Farm = {
 ,
 
     _updateFarmSky:function(){
+        if(typeof World!=='undefined'&&World.on)return; // js/world.js s'en charge
         var scene=document.getElementById('farm-scene');if(!scene)return;
         var h=(typeof Weather!=='undefined')?Weather.getHour():12;
         // Rain darkening
@@ -472,6 +475,7 @@ var Farm = {
 ,
 
     _initFarmCelestial:function(){
+        if(typeof World!=='undefined'&&World.on)return;
         var scene=document.getElementById('farm-scene');if(!scene)return;
         // Remove old
         var old=scene.querySelector('.farm-celestial');if(old)old.remove();

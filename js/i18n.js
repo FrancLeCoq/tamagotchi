@@ -223,6 +223,12 @@ var I18n = {
         w_rain:                {en:'🌧️ Rain — mood dropping',            fr:'🌧️ Pluie — humeur en baisse'},
         w_sun:                 {en:'☀️ Bright sun — Francis is boosted!', fr:'☀️ Grand soleil — Francis est boosté !'},
         w_night:               {en:'🌙 Calm night',                      fr:'🌙 Nuit calme'},
+        w_storm:               {en:'⛈️ Thunderstorm — mood dropping',    fr:'⛈️ Orage — humeur en baisse'},
+        w_snow:                {en:'❄️ It’s snowing!',                   fr:'❄️ Il neige !'},
+        w_aurora:              {en:'🌌 Northern lights',                 fr:'🌌 Aurore boréale'},
+        w_rainbow:             {en:'🌈 A rainbow!',                      fr:'🌈 Un arc-en-ciel !'},
+        w_fog:                 {en:'🌫️ Morning mist',                    fr:'🌫️ Brume matinale'},
+        w_wind:                {en:'🍃 Windy',                           fr:'🍃 Ça souffle !'},
         w_mild:                {en:'⛅ Mild weather',                     fr:'⛅ Temps doux'},
 
         // ─── Minigames (Attrape les grains) ───

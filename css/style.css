@@ -681,3 +681,89 @@ body.is-desktop-frame .layer-building{transform:translateX(-50%) scale(.6);trans
 body.is-desktop-frame .tb-clock{font-size:12px}
 body.is-desktop-frame .tb-level{font-size:13px}
 body.is-desktop-frame .tb-coins{font-size:11px}
+
+/* ═══ MONDE — décor calculé par js/world.js, derrière toute l'interface ═══ */
+#world{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;display:none}
+body.monde #world{display:block}
+#farm-scene>#world{z-index:0}
+body.monde .layer-sky,body.monde .layer-clouds,body.monde .layer-celestial,body.monde .layer-landscape,body.monde .scene-overlay{display:none}
+body.monde .layer-building{visibility:hidden}
+#ambiance{position:absolute;inset:0;width:100%;height:100%;z-index:6;pointer-events:none}
+body.monde .farm-scene{background:none!important}
+body.monde #farm-canvas{position:relative;z-index:3}
+body.monde .farm-celestial,body.monde .farm-rain-canvas,body.monde #farm-night-overlay{display:none}
+
+/* ═══ HABILLAGE — interface en relief, lisible sur tous les ciels ═══ */
+html,body{font-family:ui-rounded,'SF Pro Rounded',-apple-system,system-ui,'Segoe UI',Roboto,sans-serif}
+.top-bar{padding:8px 10px 6px;background:linear-gradient(180deg,rgba(7,12,36,.78),rgba(8,14,42,.62));border-bottom:none;text-shadow:0 1px 3px rgba(0,4,24,.7)}
+.stats-panel{padding:4px 12px 9px;background:linear-gradient(180deg,rgba(8,14,42,.62),rgba(10,18,50,.5));border-bottom:1px solid rgba(255,255,255,.14);border-radius:0 0 20px 20px;box-shadow:0 8px 22px -8px rgba(2,6,24,.55),inset 0 -1px 0 rgba(255,255,255,.06)}
+body.monde .top-bar,body.monde .stats-panel,body.monde .action-row,body.monde .bottom-nav{backdrop-filter:none;-webkit-backdrop-filter:none}
+/* les bords arrondis du panneau laissent voir le ciel, pas une bande */
+body.monde .scene-container{margin-top:-20px}
+body.monde .scene>.scene-notif{top:32px;left:12px;right:12px;padding:13px 16px;font-size:19px;border:1px solid rgba(255,255,255,.2);border-radius:20px;background:linear-gradient(180deg,rgba(24,18,60,.98),rgba(14,12,42,.96));box-shadow:0 12px 30px rgba(4,4,24,.45),inset 0 1px 0 rgba(255,255,255,.16)}
+body.monde .enclos-badge{top:30px;left:10px}
+body.monde .hud-weather{top:28px}
+.tb-clock{color:#ffe9b0!important;background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.05))!important;border-color:rgba(255,255,255,.18)!important;font-family:inherit;font-variant-numeric:tabular-nums;letter-spacing:.2px}
+.tb-coins{color:#ffd95e;background:linear-gradient(180deg,rgba(255,205,70,.26),rgba(200,140,20,.16));border-color:rgba(255,215,110,.5);font-variant-numeric:tabular-nums;box-shadow:inset 0 1px 0 rgba(255,255,255,.18)}
+.tb-avatar-img{background:radial-gradient(circle at 35% 25%,rgba(255,255,255,.34),rgba(120,150,255,.1) 70%)}
+.ring-track{stroke:rgba(255,255,255,.16)}.ring-fill{stroke:#c58bff}
+.sp-row{gap:12px;margin-bottom:4px}
+.sp-icon{font-size:12px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+.sp-label{font-size:9.5px;font-weight:700;color:rgba(238,243,255,.92);min-width:42px;text-shadow:0 1px 2px rgba(0,4,24,.8)}
+.sp-label-main{font-size:11px;color:#e6c9ff;min-width:52px}
+.sp-pct{font-size:9.5px;font-weight:800;color:rgba(238,243,255,.92);min-width:27px;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,4,24,.8)}
+.sp-track{height:9px;border-radius:6px;background:rgba(2,6,26,.5);box-shadow:inset 0 1px 3px rgba(0,0,0,.55),0 1px 0 rgba(255,255,255,.1)}
+.sp-track-main{height:12px;border-radius:7px;border:none}
+.sp-fill{border-radius:6px;box-shadow:inset 0 2px 1px rgba(255,255,255,.42),inset 0 -3px 3px rgba(0,30,0,.24)}
+.enclos-badge{background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.38),rgba(20,34,84,.55) 62%);border:1.5px solid rgba(255,255,255,.42);width:46px;height:46px;box-shadow:0 5px 14px rgba(2,8,30,.4),inset 0 -3px 6px rgba(0,0,30,.3)}
+body.monde .enclos-badge{backdrop-filter:none;-webkit-backdrop-filter:none}
+.weather-banner{top:12px;z-index:11;background:linear-gradient(180deg,rgba(16,26,66,.72),rgba(10,18,50,.62));color:#fff;font-size:12px;padding:6px 14px;border-radius:18px;border:1px solid rgba(255,255,255,.24);box-shadow:0 5px 14px rgba(2,8,30,.35);transition:opacity .8s,transform .8s;backdrop-filter:none}
+body.monde .weather-banner{top:36px}
+.weather-banner.faded{opacity:0;transform:translateX(-50%) translateY(-8px)}
+.action-row{gap:8px;padding:9px 10px 11px;background:linear-gradient(180deg,rgba(8,14,42,.12),rgba(8,14,42,.55));align-items:stretch}
+body.monde .action-row{margin-top:-1px}
+.act-btn{position:relative;padding:8px 2px 7px;border-radius:18px;max-width:78px;box-shadow:inset 0 2px 1px rgba(255,255,255,.5),inset 0 -5px 8px rgba(0,0,0,.14),0 4px 0 var(--edge,#1b2a50),0 8px 14px rgba(2,8,30,.4);transition:transform .08s,box-shadow .08s,opacity .2s}
+.act-btn::before{content:'';position:absolute;left:8%;right:8%;top:4px;height:38%;border-radius:14px 14px 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.4),rgba(255,255,255,.04));pointer-events:none}
+.act-btn:active{transform:translateY(4px);box-shadow:inset 0 2px 1px rgba(255,255,255,.4),inset 0 -3px 6px rgba(0,0,0,.18),0 0 0 var(--edge,#1b2a50),0 3px 6px rgba(2,8,30,.4)}
+.act-btn.on-cooldown{opacity:.55;filter:grayscale(.75) brightness(.8)}
+.act-icon{font-size:25px;position:relative;filter:drop-shadow(0 2px 2px rgba(0,0,0,.32))}
+.act-label{font-size:10px;font-weight:800;opacity:1;position:relative;text-shadow:0 1px 2px rgba(0,0,0,.45);letter-spacing:.1px;white-space:nowrap}
+.act-green{background:linear-gradient(180deg,#6fe58a,#2fb257);--edge:#1c7a3a}
+.act-blue{background:linear-gradient(180deg,#6cb8ff,#3478d4);--edge:#1f509a}
+.act-purple{background:linear-gradient(180deg,#b08cff,#7443e0);--edge:#4b27a6}
+.act-pink{background:linear-gradient(180deg,#ff7db9,#d93482);--edge:#961d58}
+.act-orange{background:linear-gradient(180deg,#ffab55,#ec6613);--edge:#a3410a}
+.act-btn.sleep-active{--edge:#8c1f17}
+.bottom-nav{padding:3px 6px;padding-bottom:calc(4px + var(--safe-bottom));background:rgba(8,14,42,.66);border-top:1px solid rgba(255,255,255,.1)}
+.nav-btn{color:rgba(232,239,255,.86)}
+.nav-icon{font-size:19px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.nav-label{font-size:9.5px;font-weight:700}
+/* Panneaux */
+.overlay-panel{background:linear-gradient(180deg,#1c2a55,#101935 46%,#0c1228);border-radius:26px 26px 0 0;border-top:1px solid rgba(255,255,255,.2);box-shadow:0 -14px 40px rgba(0,4,24,.5),inset 0 1px 0 rgba(255,255,255,.12)}
+.overlay-header{border-bottom-color:rgba(255,255,255,.1)}.overlay-header h2{font-size:18px;font-weight:800}
+.care-item{background:linear-gradient(180deg,rgba(255,255,255,.13),rgba(255,255,255,.05));border-color:rgba(255,255,255,.14);border-radius:16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 3px 8px rgba(0,4,24,.28)}
+body.monde .evt-storm-dark{animation:none;opacity:.16}
+/* ce qui se passe dans la scène reste sous les jauges */
+.scene-container{z-index:1}
+
+/* Accueil : la carte flotte devant le décor vivant */
+body.monde .splash-bg{background:linear-gradient(180deg,rgba(14,10,44,.12),rgba(14,10,44,0) 30%,rgba(14,10,44,.1));z-index:0}
+.splash-card{z-index:7}
+body.monde .splash-card{background:linear-gradient(180deg,rgba(30,20,70,.74),rgba(20,14,54,.8));border-color:rgba(255,255,255,.28);border-radius:28px;box-shadow:0 18px 50px rgba(6,4,30,.5),inset 0 1px 0 rgba(255,255,255,.22);backdrop-filter:none}
+.splash-francis{width:104px;height:104px}
+.splash-title{font-family:ui-rounded,'SF Pro Rounded','Arial Black',system-ui,sans-serif;font-style:normal;background:linear-gradient(180deg,#fff3b0,#ffd21f 48%,#ff9d1a);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 3px 0 rgba(120,50,0,.55)) drop-shadow(0 0 14px rgba(255,190,50,.45))}
+.eg-play{position:relative;font-style:normal;border-radius:20px;box-shadow:inset 0 2px 1px rgba(255,255,255,.5),inset 0 -5px 8px rgba(0,0,0,.14),0 5px 0 rgba(20,110,50,.95),0 10px 18px rgba(4,4,30,.35)}
+.eg-play::before{content:'';position:absolute;left:4%;right:4%;top:4px;height:40%;border-radius:16px 16px 40% 40%;background:linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,.03));pointer-events:none}
+#btn-resume{box-shadow:inset 0 2px 1px rgba(255,255,255,.5),inset 0 -5px 8px rgba(0,0,0,.14),0 5px 0 rgba(22,78,150,.95),0 10px 18px rgba(4,4,30,.35)}
+.eg-play:active,#btn-resume:active{transform:translateY(4px);box-shadow:inset 0 2px 1px rgba(255,255,255,.4),0 1px 0 rgba(10,30,60,.8),0 4px 8px rgba(4,4,30,.35)}
+/* l'astuce flotte au bas de la prairie, sans la faire remonter */
+body.monde .hint-bar{position:relative;z-index:8;align-self:center;height:24px;margin:-32px 0 8px;padding:0 14px;line-height:23px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(90,16,34,.72);color:#ffd9cc;white-space:nowrap}
+/* compte à rebours des soins : sous les jauges, devant l'annonce de la météo */
+body.monde .countdown-display{top:32px;z-index:19}
+.countdown-display{background:linear-gradient(180deg,rgba(28,20,66,.97),rgba(14,12,42,.95));border-color:rgba(255,255,255,.2);border-radius:22px;box-shadow:0 12px 28px rgba(4,4,24,.42),inset 0 1px 0 rgba(255,255,255,.16)}
+.countdown-display *{font-family:inherit}
+/* barre du haut sur une seule ligne, même riche et sur petit écran */
+.tb-clock,.tb-coins,.tb-level{white-space:nowrap}
+@media(max-width:385px){.top-bar{padding-left:7px;padding-right:7px}.tb-clock,.tb-coins{font-size:12px;padding:3px 7px}.tb-envelope{font-size:19px;padding:0}.tb-level{font-size:13px}.tb-avatar{gap:3px}.tb-avatar-ring-wrap{width:38px;height:38px}.tb-lock{width:31px;height:31px}}
+.cd-label{color:#e6dcff!important}
+.cd-num{font-family:inherit}
