@@ -347,6 +347,8 @@ var App={
 
         // Touch
         var touch=document.getElementById('scene-touch');
+        ['pointerdown','pointermove'].forEach(function(ev){touch.addEventListener(ev,function(e){if(self.pet&&!self.pet.estMort&&!self.paused)Renderer.lookAtPoint(e.clientX,e.clientY,ev==='pointerdown');},{passive:true});});
+        touch.addEventListener('click',function(e){if(self.pet&&!self.pet.estMort&&!self.paused&&!self.isSwiping&&!self._nearPet(e.clientX,e.clientY))Renderer.goTo(e.clientX);});
         touch.addEventListener('touchstart',function(e){self.touchStartX=e.touches[0].clientX;self.touchStartY=e.touches[0].clientY;self.isSwiping=false;},{passive:true});
         touch.addEventListener('touchmove',function(e){if(Math.abs(e.touches[0].clientX-self.touchStartX)>12||Math.abs(e.touches[0].clientY-self.touchStartY)>12)self.isSwiping=true;},{passive:true});
         touch.addEventListener('touchend',function(e){
@@ -553,7 +555,11 @@ var App={
     updateWeatherBanner:function(){
         var el=document.getElementById('weather-banner');if(!el)return;
         var label=Features.getWeatherLabel();
-        el.textContent=label;el.style.display=label?'block':'none';
+        // Le temps s'annonce quand il change, puis s'efface
+        if(label!==this._skyLabel){
+            this._skyLabel=label;el.textContent=label;el.style.display=label?'block':'none';
+            el.classList.remove('faded');clearTimeout(this._skyT);this._skyT=setTimeout(function(){el.classList.add('faded');},9000);
+        }
     },
     updateQuestDot:function(){
         if(!this.pet)return;
