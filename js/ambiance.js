@@ -8,7 +8,7 @@
 // ═══════════════════════════════════════════════════════════
 var Ambiance=(function(){
     var cv=null,x=null,W=0,H=0,D=1,TAU=Math.PI*2,t=0;
-    var drops=[],hits=[],flakes=[],bits=[],flies=[],motes=[],glow=[],puffs=[],flock=null,star=null,bolt=null,rocket=null,blades=null,sprites={},nextFlock=6,nextStar=5,who=null;
+    var drops=[],hits=[],flakes=[],bits=[],flies=[],motes=[],glow=[],puffs=[],flock=null,star=null,bolt=null,rocket=null,blades=null,sprites={},nextFlock=6,nextStar=5,who=null,host='scene';
     function rnd(a,b){return a+Math.random()*(b-a);}
     function clamp(v,a,b){return v<a?a:(v>b?b:v);}
     function trim(a,n,make){while(a.length<n)a.push(make());if(a.length>n)a.length=Math.max(0,n);}
@@ -22,7 +22,7 @@ var Ambiance=(function(){
 
     // Où se trouve Francis, pour que la pluie rebondisse sur lui et que l'herbe s'écarte
     function pet(farm){
-        if(farm||typeof Renderer==='undefined'||!Renderer.actor||Renderer._asleep)return null;
+        if(farm||host!=='scene'||typeof Renderer==='undefined'||!Renderer.actor||Renderer._asleep)return null;
         var a=Renderer.actor,r=a.rig;if(!a.k||!r)return null;
         var s=Renderer._petScale?Renderer._petScale():1,k=a.k*s;
         var pad=((a.boxH||0)-r.h*a.k)/2+(r.h-r.gy)*a.k; // les pattes ne touchent pas tout à fait le bas de l'image
@@ -147,7 +147,30 @@ var Ambiance=(function(){
         for(var i=puffs.length-1;i>=0;i--){var p=puffs[i];p.t+=dt/p.d;if(p.t>=1){puffs.splice(i,1);continue;}
             p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=(p.g||0)*dt;p.vx*=1-1.6*dt*(p.g?.2:1);
             if(p.g){x.globalAlpha=1-p.t;x.fillStyle=p.c;x.beginPath();x.arc(p.x,p.y,p.r,0,TAU);x.fill();}
-            else{var r=p.r*(.4+1.5*p.t);x.globalAlpha=p.a*Math.sin(Math.min(1,p.t*1.6+.12)*Math.PI*.62)*(1-p.t);x.drawImage(dot(p.k||'steam',[[0,'rgba(255,255,255,.95)'],[.5,'rgba(255,255,255,.45)'],[1,'rgba(255,255,255,0)']]),p.x-r,p.y-r,r*2,r*2);}}
+            else{var r=p.r*(.4+1.5*p.t);x.globalAlpha=p.a*Math.sin(Math.min(1,p.t*1.6+.12)*Math.PI*.62)*(1-p.t);x.drawImage(p.k==='dust'?dot('dust',[[0,'rgba(150,136,112,.9)'],[.5,'rgba(140,128,108,.4)'],[1,'rgba(130,120,100,0)']]):dot('steam',[[0,'rgba(255,255,255,.95)'],[.5,'rgba(255,255,255,.45)'],[1,'rgba(255,255,255,0)']]),p.x-r,p.y-r,r*2,r*2);}}
+        x.globalAlpha=1;
+    }
+    // ── Trombes : un entonnoir d'anneaux qui tournent, de la poussière au pied, des débris en orbite ──
+    var twisters=[];
+    function twist(dt){
+        for(var i=twisters.length-1;i>=0;i--){
+            var w=twisters[i];w.t+=dt;if(!Weather._forcedRain)w.d=Math.min(w.d,w.t+.7);if(w.t>=w.d){twisters.splice(i,1);continue;}
+            var a=Math.min(1,w.t/.8)*Math.min(1,(w.d-w.t)/.7);if(a<=0)continue;
+            var cx=W*(.5+.42*Math.sin(w.t*w.v+w.p)+.07*Math.sin(w.t*1.7+w.p*3)),gy=H*(w.y+.025*Math.sin(w.t*.9+w.p)),h=H*w.h*Math.min(1,.35+a*.65),R=W*w.r,n=40,j,q,r,X,Y,g,k;
+            var dir=Math.cos(w.t*w.v+w.p)>0?1:-1;
+            for(j=n;j>=0;j--){
+                q=j/n;r=R*(.07+.2*q+.73*Math.pow(q,2.3))*(1+.07*Math.sin(w.t*8+j*.9));X=cx+Math.sin(q*3.4+w.t*2.6)*R*.3*q-dir*q*q*R*.5;Y=gy-h*q;
+                k=Math.round(168-40*q);x.globalAlpha=a*(.26+.12*(1-q));
+                g=x.createLinearGradient(X-r,0,X+r,0);g.addColorStop(0,'rgba('+(k-46)+','+(k-44)+','+(k-34)+',.9)');g.addColorStop(.36,'rgba('+(k+42)+','+(k+38)+','+(k+38)+',.75)');g.addColorStop(1,'rgba('+(k-62)+','+(k-58)+','+(k-44)+',.95)');
+                x.fillStyle=g;x.beginPath();x.ellipse(X,Y,r,r*.3+h/n*.75,0,0,TAU);x.fill();
+                if(j%2){var s=w.t*(11-5*q)+j*1.9;x.globalAlpha=a*.34;x.strokeStyle=j%4===1?'#e9e6e0':'#3c3d48';x.lineWidth=1+1.5*q;x.beginPath();x.ellipse(X,Y,r*.97,r*.3,0,s%TAU,s%TAU+1.5);x.stroke();}
+            }
+            for(j=0;j<16;j++){
+                q=.06+.62*((j*.37+w.t*.11)%1);var o=w.t*(7-3*q)+j*2.4;r=R*(.25+.62*q)*(1.15+.25*Math.sin(j*5));X=cx+Math.sin(q*3.4+w.t*2.6)*R*.3*q-dir*q*q*R*.5+Math.cos(o)*r;Y=gy-h*q+Math.sin(o)*r*.3;
+                x.globalAlpha=a*(Math.sin(o)>-.2?.95:.3);x.save();x.translate(X,Y);x.rotate(o*1.7);x.fillStyle=['#5d7a2c','#7a5a34','#8d8474','#3f5522'][j%4];x.fillRect(-3.2,-1.3,6.4,2.6);x.restore();
+            }
+            if(puffs.length<90&&Math.random()<dt*34)puffs.push({x:cx+rnd(-.5,.5)*R*.5,y:gy+rnd(-3,4),vx:rnd(-60,60),vy:rnd(-20,-4),r:rnd(9,18),d:rnd(.6,1.2),t:0,a:.5*a,k:'dust'});
+        }
         x.globalAlpha=1;
     }
     // ── Fusée : décolle dans un panache, s'incline et disparaît dans le ciel ──
@@ -190,23 +213,25 @@ var Ambiance=(function(){
     }
 
     return {
-        // farm : le canvas passe devant les poules de l'enclos
-        move:function(farm){
-            var h=document.getElementById(farm?'farm-scene':'scene');if(!h)return;
-            if(cv){cv.parentNode.removeChild(cv);h.appendChild(cv);}drops=[];hits=[];flakes=[];flies=[];puffs=[];bolt=rocket=flock=null;blades=null;W=0;
+        // where : 'game', 'splash' (accueil) ou 'farm' (devant les poules de l'enclos)
+        move:function(where){
+            host=where==='farm'?'farm-scene':(where==='splash'?'splash-screen':'scene');
+            var h=document.getElementById(host);if(!h)return;
+            if(cv){cv.parentNode.removeChild(cv);h.appendChild(cv);}drops=[];hits=[];flakes=[];flies=[];puffs=[];twisters=[];bolt=rocket=flock=null;blades=null;W=0;
         },
         draw:function(dt,box,farm){
-            var h=document.getElementById(farm?'farm-scene':'scene');if(!h)return;
+            var h=document.getElementById(host);if(!h)return;
             if(!cv){cv=document.createElement('canvas');cv.id='ambiance';x=cv.getContext('2d');h.appendChild(cv);}
             var d=Math.min(1.75,window.devicePixelRatio||1),w=Math.round(box.w*d),e=Math.round(box.sh*d);
             if(cv.width!==w||cv.height!==e){cv.width=w;cv.height=e;W=box.w;H=box.sh;D=d;blades=null;}
             if(!W){W=box.w;H=box.sh;D=d;}
             t+=dt;x.setTransform(D,0,0,D,0,0);x.clearRect(0,0,W,H);
             var n=Weather.now;who=pet(farm);
-            birds(n,dt,box);thunder(dt,box);launch(dt,box);sparks(n,dt,farm);flutter(n,dt,farm);clouds(dt);drift(n,dt);snow(n,dt);rain(n,dt,farm);
+            birds(n,dt,box);thunder(dt,box);twist(dt);launch(dt,box);sparks(n,dt,farm);flutter(n,dt,farm);clouds(dt);drift(n,dt);snow(n,dt);rain(n,dt,farm);
             if(!farm)grass(n,dt);
         },
         bolt:function(X){bolt={x:X,t:0};},
+        tornado:function(n,secs){twisters=[];for(var i=0;i<n;i++)twisters.push({t:-.35*i,d:secs-.3*i,p:i*2.1+rnd(0,1),v:rnd(.5,.85)*(i%2?1:-1),y:[.8,.9,.73][i%3],h:[.66,.8,.55][i%3],r:[.17,.23,.13][i%3]});twisters.sort(function(a,b){return a.y-b.y;});},
         rocket:function(img){if(!rocket&&W)rocket={t:0,x:W*.555,h:H*.34,img:img};},
         // Souffle visible par temps froid ; x,y dans la scène, d : direction
         breath:function(X,Y,d){for(var i=0;i<4;i++)puffs.push({x:X,y:Y,vx:d*rnd(12,30),vy:rnd(-9,-2),r:rnd(5,9),d:rnd(.9,1.5),t:-.06*i,a:.5});},

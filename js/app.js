@@ -263,6 +263,7 @@ var App={
     },
 
     showSplash:function(){
+        Weather.welcome();
         var data=Storage.loadSync();
         var rb=document.getElementById('btn-resume');
         rb.classList.toggle('hidden',!(data&&!data.estMort));
