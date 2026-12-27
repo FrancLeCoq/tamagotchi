@@ -758,3 +758,12 @@ body.monde .splash-card{background:linear-gradient(180deg,rgba(30,20,70,.74),rgb
 .eg-play:active,#btn-resume:active{transform:translateY(4px);box-shadow:inset 0 2px 1px rgba(255,255,255,.4),0 1px 0 rgba(10,30,60,.8),0 4px 8px rgba(4,4,30,.35)}
 /* l'astuce flotte au bas de la prairie, sans la faire remonter */
 body.monde .hint-bar{position:relative;z-index:8;align-self:center;height:24px;margin:-32px 0 8px;padding:0 14px;line-height:23px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(90,16,34,.72);color:#ffd9cc;white-space:nowrap}
+/* compte à rebours des soins : sous les jauges, devant l'annonce de la météo */
+body.monde .countdown-display{top:32px;z-index:19}
+.countdown-display{background:linear-gradient(180deg,rgba(28,20,66,.97),rgba(14,12,42,.95));border-color:rgba(255,255,255,.2);border-radius:22px;box-shadow:0 12px 28px rgba(4,4,24,.42),inset 0 1px 0 rgba(255,255,255,.16)}
+.countdown-display *{font-family:inherit}
+/* barre du haut sur une seule ligne, même riche et sur petit écran */
+.tb-clock,.tb-coins,.tb-level{white-space:nowrap}
+@media(max-width:385px){.top-bar{padding-left:7px;padding-right:7px}.tb-clock,.tb-coins{font-size:12px;padding:3px 7px}.tb-envelope{font-size:19px;padding:0}.tb-level{font-size:13px}.tb-avatar{gap:3px}.tb-avatar-ring-wrap{width:38px;height:38px}.tb-lock{width:31px;height:31px}}
+.cd-label{color:#e6dcff!important}
+.cd-num{font-family:inherit}

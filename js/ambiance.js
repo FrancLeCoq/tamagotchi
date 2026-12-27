@@ -2,13 +2,13 @@
 // AMBIANCE — ce qui bouge devant et autour de Francis.
 //
 // Pluie qui éclabousse le sol et son béret, flocons, feuilles d'automne, pétales de printemps, papillons,
-// vols d'oiseaux, lucioles, étoiles filantes, éclairs, fusée, vapeur du souffle, et l'herbe du premier plan
+// vols d'oiseaux, lucioles, étoiles filantes, éclairs, fumée de la fusée, vapeur du souffle, et l'herbe du premier plan
 // qui plie au vent et s'écarte sur son passage. Dessiné sur un canvas 2D par-dessus les personnages ;
 // js/world.js appelle draw() à chaque image, avec le temps et la lumière de js/weather.js.
 // ═══════════════════════════════════════════════════════════
 var Ambiance=(function(){
     var cv=null,x=null,W=0,H=0,D=1,TAU=Math.PI*2,t=0;
-    var drops=[],hits=[],flakes=[],bits=[],flies=[],motes=[],glow=[],puffs=[],flock=null,star=null,bolt=null,rocket=null,blades=null,sprites={},nextFlock=6,nextStar=5,who=null,host='scene';
+    var drops=[],hits=[],flakes=[],bits=[],flies=[],motes=[],glow=[],puffs=[],flock=null,star=null,bolt=null,blades=null,sprites={},nextFlock=6,nextStar=5,who=null,host='scene';
     function rnd(a,b){return a+Math.random()*(b-a);}
     function clamp(v,a,b){return v<a?a:(v>b?b:v);}
     function trim(a,n,make){while(a.length<n)a.push(make());if(a.length>n)a.length=Math.max(0,n);}
@@ -40,7 +40,7 @@ var Ambiance=(function(){
             if(d.g===undefined)d.g=H*(back+(1-back)*Math.random());
             ground=d.g;
             if(who&&Math.abs(d.x-who.x)<who.w*.3&&d.y<who.y-who.h*.5&&d.y+v*dt>who.y-who.h*rnd(.9,.98)){hits.push({x:d.x,y:who.y-who.h*rnd(.88,.96),t:0,s:.7,up:1});d.y=H*2;}
-            if(d.y>ground){if(d.y<H*1.6&&hits.length<70)hits.push({x:d.x,y:ground,t:0,s:.5+.9*(ground/H-back)/(1-back)});d.y=rnd(-.25,0)*H;d.x=rnd(0,1.15+lean)*W;d.g=undefined;continue;}
+            if(d.y>ground){if(d.y<H*1.6&&hits.length<70)hits.push({x:d.x,y:ground,t:0,s:Math.max(.4,.5+.9*(ground/H-back)/(1-back))});d.y=rnd(-.25,0)*H;d.x=rnd(0,1.15+lean)*W;d.g=undefined;continue;}
             x.moveTo(d.x,d.y);x.lineTo(d.x+l*lean,d.y-l);
         }
         x.stroke();
@@ -173,17 +173,12 @@ var Ambiance=(function(){
         }
         x.globalAlpha=1;
     }
-    // ── Fusée : décolle dans un panache, s'incline et disparaît dans le ciel ──
-    function launch(dt,box){
-        if(!rocket)return;var r=rocket;r.t+=dt;var u=r.t,y=H-(box.b?H-(box.b[1]-box.top+box.b[3]*.9):H*.3),a=Math.max(0,u-.9);
-        var h=r.h,X=r.x+a*a*7,Y=y-34*a*a-3*a,q=Math.min(.32,a*.05),fire=Math.min(1,u/.7);
-        if(Y+h<-40||u>9){rocket=null;return;}
-        if(puffs.length<150)for(var i=0;i<2;i++)puffs.push({x:X+rnd(-4,4)-Math.sin(q)*h*.1,y:Math.min(y+4,Y+rnd(0,8)),vx:rnd(-46,46)*(a<1.6?1:.25),vy:rnd(-5,14),r:rnd(9,17),d:rnd(1.1,2.2),t:0,a:.75*fire});
-        x.save();x.translate(X,Y);x.rotate(q);
-        x.globalCompositeOperation='lighter';var L=h*(.42+.1*Math.random())*fire,g=x.createLinearGradient(0,-2,0,L);g.addColorStop(0,'rgba(255,250,220,.95)');g.addColorStop(.3,'rgba(255,180,60,.8)');g.addColorStop(1,'rgba(255,80,20,0)');x.fillStyle=g;x.beginPath();x.moveTo(-h*.055,-2);x.quadraticCurveTo(-h*.07,L*.35,0,L);x.quadraticCurveTo(h*.07,L*.35,h*.055,-2);x.fill();
-        var s=dot('fire',[[0,'rgba(255,220,140,.9)'],[.4,'rgba(255,150,50,.35)'],[1,'rgba(255,110,30,0)']]);x.drawImage(s,-h*.4,-h*.3,h*.8,h*.8);x.globalCompositeOperation='source-over';
-        if(r.img.complete&&r.img.naturalWidth)x.drawImage(r.img,730,28,152,800,-h*.095,-h,h*.19,h);
-        x.restore();
+    // ── Fusée : js/world.js la fait voler ; ici la fumée, au ras du sol puis en traînée. Francis la suit des yeux ──
+    function smoke(dt,f){
+        if(!f||!f.fire||f.y<-40)return;
+        var low=f.ground-f.y<H*.12;
+        if((low||f.back===undefined)&&puffs.length<150&&Math.random()<dt*70)for(var i=0;i<2;i++)puffs.push({x:f.x+rnd(-5,5),y:low?f.ground+rnd(-4,6):f.y+H*rnd(.05,.09),vx:rnd(-1,1)*(low?95:12),vy:rnd(-7,low?6:16),r:low?rnd(10,20):rnd(6,11),d:rnd(1,2.1),t:0,a:.7*f.fire});
+        if(who&&!who.a.busy())who.a.lookAt((f.x-who.x)/(who.w*1.6),(f.y-H*.2-(who.y-who.h*.78))/(who.h*.8),.5);
     }
 
     // ── Herbe et fleurs du premier plan ──
@@ -217,9 +212,9 @@ var Ambiance=(function(){
         move:function(where){
             host=where==='farm'?'farm-scene':(where==='splash'?'splash-screen':'scene');
             var h=document.getElementById(host);if(!h)return;
-            if(cv){cv.parentNode.removeChild(cv);h.appendChild(cv);}drops=[];hits=[];flakes=[];flies=[];puffs=[];twisters=[];bolt=rocket=flock=null;blades=null;W=0;
+            if(cv){cv.parentNode.removeChild(cv);h.appendChild(cv);}drops=[];hits=[];flakes=[];flies=[];puffs=[];twisters=[];bolt=flock=null;blades=null;W=0;
         },
-        draw:function(dt,box,farm){
+        draw:function(dt,box,farm,flight){
             var h=document.getElementById(host);if(!h)return;
             if(!cv){cv=document.createElement('canvas');cv.id='ambiance';x=cv.getContext('2d');h.appendChild(cv);}
             var d=Math.min(1.75,window.devicePixelRatio||1),w=Math.round(box.w*d),e=Math.round(box.sh*d);
@@ -227,12 +222,11 @@ var Ambiance=(function(){
             if(!W){W=box.w;H=box.sh;D=d;}
             t+=dt;x.setTransform(D,0,0,D,0,0);x.clearRect(0,0,W,H);
             var n=Weather.now;who=pet(farm);
-            birds(n,dt,box);thunder(dt,box);twist(dt);launch(dt,box);sparks(n,dt,farm);flutter(n,dt,farm);clouds(dt);drift(n,dt);snow(n,dt);rain(n,dt,farm);
+            birds(n,dt,box);thunder(dt,box);twist(dt);smoke(dt,flight);sparks(n,dt,farm);flutter(n,dt,farm);clouds(dt);drift(n,dt);snow(n,dt);rain(n,dt,farm);
             if(!farm)grass(n,dt);
         },
         bolt:function(X){bolt={x:X,t:0};},
         tornado:function(n,secs){twisters=[];for(var i=0;i<n;i++)twisters.push({t:-.35*i,d:secs-.3*i,p:i*2.1+rnd(0,1),v:rnd(.5,.85)*(i%2?1:-1),y:[.8,.9,.73][i%3],h:[.66,.8,.55][i%3],r:[.17,.23,.13][i%3]});twisters.sort(function(a,b){return a.y-b.y;});},
-        rocket:function(img){if(!rocket&&W)rocket={t:0,x:W*.555,h:H*.34,img:img};},
         // Souffle visible par temps froid ; x,y dans la scène, d : direction
         breath:function(X,Y,d){for(var i=0;i<4;i++)puffs.push({x:X,y:Y,vx:d*rnd(12,30),vy:rnd(-9,-2),r:rnd(5,9),d:rnd(.9,1.5),t:-.06*i,a:.5});},
         // Gouttes ou neige qui giclent quand il s'ébroue
