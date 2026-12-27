@@ -25,6 +25,7 @@ var Weather={
         this.updateBuilding();this.updateClock();
         if(!this._clockIv)this._clockIv=setInterval(function(){self.updateBuilding();self.updateClock();self._checkRocketLaunch();},2000);
         if(typeof World==='undefined'||!World.start())this.plain();
+        else this._applySky(); // ciel simple, le temps que le décor se charge
     },
 
     // Décor vivant derrière l'écran d'accueil, à l'heure qu'il est chez le joueur
@@ -64,8 +65,9 @@ var Weather={
 
         // Update celestial positions every 2s + sky refresh
         setInterval(function(){
-            if(typeof World!=='undefined'&&World.on)return;
+            if(typeof World!=='undefined'&&World.shown)return;
             self._applySky();self._moveCelestial();
+            self.now.flash=0;self._settle=true;self.tick(0); // la lumière des personnages suit quand même l'heure
         },2000);
         setTimeout(function(){self._moveCelestial();},200);
     },
@@ -130,8 +132,9 @@ var Weather={
             if(this._bolt<=0){this._bolt=(this._forcedRain?1.6:3.5)+Math.random()*(this._forcedRain?3:7);this._beats=2;this._beat=0;n.boltX=.12+.76*Math.random();if(typeof Ambiance!=='undefined')Ambiance.bolt(n.boltX);if(typeof Renderer!=='undefined'&&Renderer.thunder)Renderer.thunder();}
             if(this._beats>0){this._beat-=dt;if(this._beat<=0){n.flash=this._beats>1?.42:.8;this._beats--;this._beat=.16+Math.random()*.1;}}
         }
+        this._shine(this._settle?1:1-Math.exp(-dt*.8));
+        if(this._settle)this.jumped=true; // l'heure a sauté : js/world.js n'adoucit pas le passage
         this._settle=false;
-        this._shine();
     },
 
     // ═══ LUMIÈRE — couleurs par heure : ciel (haut, milieu, horizon), teinte du paysage, soleil, ambiance, sol, contre-jour ═══
@@ -157,7 +160,7 @@ var Weather={
         return out;
     },
     // Lumière complète du moment, soleil et lune compris (x : -1 à gauche, 1 à droite ; up : 0 à l'horizon, 1 au plus haut)
-    _shine:function(){
+    _shine:function(soft){
         var h=this.getHour(),n=this.now,c=this._hues(h),L=this.light,gray=Math.min(1,Math.max(0,(n.cover-.45)/.55)),dim=1-.3*gray-.16*Math.min(1,n.rain),i;
         function mix(a,b,f){return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];}
         function sc(a,f){return [a[0]*f,a[1]*f,a[2]*f];}
@@ -170,14 +173,15 @@ var Weather={
         L.day=day;L.p=p;L.x=x;L.up=up;L.seen=Math.min(1,up*7);
         L.night=h>=20.2||h<5.2?1:(h>=19?(h-19)/1.2:(h<6.4?1-(h-5.2)/1.2:0));
         var direct=(1-.72*gray)*(.35+.65*Math.min(1,up*4)),d=[x*.8,-(.3+.5*up),.6],q=Math.sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]);
-        L.dir=[d[0]/q,d[1]/q,d[2]/q];
+        d=[d[0]/q,d[1]/q,d[2]/q];L.dir=L.dir?mix(L.dir,d,soft):d; // passe en douceur du soleil à la lune
         var lift=1.1+.26*L.night; // les personnages ressortent un peu du décor, surtout la nuit
         L.sun=sc(mix(c[5],sc([.95,1,1.08],lum(c[5])),gray*.6),direct*lift);
         L.sky=sc(dull(c[6],gray*.6,[.95,1,1.08]),(1+.08*gray)*lift);L.ground=mix(sc(c[7],1-.1*gray),sc(L.sky,.92),n.snowed*.8);L.rim=sc(c[8],1-.45*gray);
         // au crépuscule, le ciel éclaire encore un peu quand ni le soleil ni la lune ne sont là
         L.wet=Math.min(1,n.rain*1.8);L.snow=Math.min(1,Math.max(0,n.snow*1.15));L.flash=n.flash;L.wind=n.gust;
         L.shade=[-x*(.35+.95*(1-up)),.2+.12*up,(day?.36:.2)*(1-.88*gray)*Math.min(1,up*5)];
-        L.sunC=c[5];L.rimC=c[8];L.gray=gray;L.phase=Math.PI*(.12+.72*this._rnd(this._day0+this.gameDay(),23)); // phase de la lune, propre à la nuit
+        L.sunC=c[5];L.rimC=c[8];L.gray=gray;
+        L.phase=Math.PI*.8*(((this._day0+this.gameDay()+(h>=12?1:0))%9)/4-1); // la lune croît puis décroît en neuf nuits, sans changer à minuit
         if(typeof Puppet!=='undefined'&&Puppet.setLight)Puppet.setLight(L);
     },
 
@@ -185,7 +189,7 @@ var Weather={
     getSkyBrightness:function(){return this.getBri();},
 
     _applySky:function(){
-        if(typeof World!=='undefined'&&World.on)return;
+        if(typeof World!=='undefined'&&World.shown)return;
         var sky=document.getElementById('layer-sky');if(!sky)return;
         var c=this.getSkyColors();
         sky.style.background='linear-gradient(180deg,'+c.top+' 0%,'+c.bottom+' 100%)';
@@ -299,7 +303,7 @@ var Weather={
 
     launchRocket:function(){
         var scene=document.querySelector('.scene');if(!scene)return;
-        if(typeof World!=='undefined'&&World.on){Ambiance.rocket(document.querySelector('#layer-building img'));return;}
+        if(typeof World!=='undefined'&&World.on){World.launch();return;}
         var r=document.createElement('div');
         r.textContent='🚀';
         r.style.cssText='position:absolute;left:50%;bottom:35%;font-size:34px;z-index:8;pointer-events:none;transform:translateX(-50%) rotate(-45deg)';
@@ -376,7 +380,7 @@ var Weather={
         if(typeof App!=='undefined'&&App.paused){var s=this;requestAnimationFrame(function(){s._loop();});return;}
         var ctx=this.ctx,cw=this.canvas.width,ch=this.canvas.height,h=this.getHour();
         ctx.clearRect(0,0,cw,ch);
-        if(typeof World!=='undefined'&&World.on){var w=this;setTimeout(function(){w._loop();},500);return;}
+        if(typeof World!=='undefined'&&World.shown){var w=this;setTimeout(function(){w._loop();},500);return;}
         var inten=0;
         for(var j=0;j<this.SCHEDULE.rain.length;j++){
             var rs=this.SCHEDULE.rain[j][0],re=this.SCHEDULE.rain[j][1];

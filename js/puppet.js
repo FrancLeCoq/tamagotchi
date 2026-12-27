@@ -934,6 +934,8 @@ var Puppet=(function(){
         setLight:function(l){light=l||STUDIO;},
         // N'animer que ce qui est dans el (un écran qui recouvre la scène), jusqu'à ce qu'il soit masqué
         focus:function(el){focus=el;},
+        // Vrai pendant un mini-jeu : tout le reste se repose pour lui laisser la machine
+        focused:function(){return !!focus&&!focus.classList.contains('hidden');},
         // fn(dt) est appelée à chaque image et renvoie la liste à dessiner, ou null pour s'arrêter
         join:function(fn){guests.push(fn);start();},
         // Anime une <img> existante. Le conteneur doit être positionné (relative / absolute).
