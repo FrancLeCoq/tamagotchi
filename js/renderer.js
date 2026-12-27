@@ -166,7 +166,53 @@ var Renderer={
         else if(!this._actionLock&&!this._calinLock&&!this._showerLock&&!this._studyLock)this._wander(pet,dt);
         else this._walkV=0;
         this._positionMoodEmoji();
+        if(pet&&!pet.isSleeping)this._weatherLife(dt);
         var b=this.els.speechBubble;if(b&&!b.classList.contains('hidden'))b.style.left=this.currentPetX+'%';
+    },
+    // ═══ FRANCIS ET LE TEMPS QU'IL FAIT — plumes trempées, neige sur le béret, souffle dans le froid ═══
+    _soaked:0,_frost:0,_breath:2,
+    _weatherLife:function(dt){
+        if(typeof World==='undefined'||!World.on)return;
+        var n=Weather.now,a=this.actor,cl=function(v){return Math.max(0,Math.min(1,v));};
+        this._soaked=cl(this._soaked+(n.rain>.2?n.rain*.16:-.022)*dt);
+        this._frost=cl(this._frost+(n.snow>.2?n.snow*.07:-.05)*dt);
+        a.wet3d=this._soaked;a.frost=this._frost;
+        // Il s'ébroue : l'eau et la neige giclent
+        var g=a.gest?a.gest.name:'',w;
+        if(g==='shake'&&this._lastG!=='shake'&&(this._soaked>.25||this._frost>.25)){
+            this._sprayT=.16;this._sprays=3;
+        }
+        this._lastG=g;
+        if(this._sprays>0&&(this._sprayT-=dt)<=0){
+            w=Ambiance.pet();this._sprays--;this._sprayT=.2;
+            if(w)Ambiance.splash(w.x,w.y-w.h*.55,w.w*.42,this._frost>this._soaked?'#ffffff':'#d3e8fb');
+            this._soaked*=.55;this._frost*=.3;
+        }
+        // Souffle visible
+        if(n.snowed>.4||n.snow>.3){
+            this._breath-=dt;
+            if(g==='sneeze'&&a.gest.t/a.gest.d>.48&&!this._sneezed){this._sneezed=true;this._breath=0;}
+            if(g!=='sneeze')this._sneezed=false;
+            if(this._breath<=0){
+                this._breath=2.4+Math.random()*1.6;w=Ambiance.pet();var r=a.rig,f=r&&r.face;
+                if(w&&f)Ambiance.breath(w.x+w.face*(f[0]+f[2]*.75-r.w/2)*w.k,w.y-(r.gy-f[1]-f[2]*.35)*w.k,w.face);
+            }
+        }
+    },
+    // Coup de tonnerre : il sursaute
+    thunder:function(){if(!this._actionLock&&!this._calinLock&&!this._asleep&&this.actor&&!this.actor.busy()&&Math.random()<.6)this.actor.play('wince');},
+    // Il suit le doigt ou la souris des yeux
+    lookAtPoint:function(cx,cy,tap){
+        var a=this.actor,s=this.els.scene;if(!a||!s||this._asleep||!a.k)return;
+        var r=s.getBoundingClientRect(),k=a.k*this._petScale(),h=a.rig?(a.rig.box[3]-a.rig.box[1])*k:90;
+        var dx=(cx-r.left-this.currentPetX/100*r.width)/(h*1.1),dy=(cy-(r.bottom-r.height*.03-h*.76))/(h*.9);
+        if(tap&&dx*this.walkDir<-.35&&!this._actionLock&&!this._calinLock&&!a.busy())this._turn(dx);
+        a.lookAt(dx,dy,tap?2:1.1);
+    },
+    // Toucher la prairie : il y va, curieux
+    goTo:function(cx){
+        var s=this.els.scene;if(!s||this._actionLock||this._calinLock||this._asleep||this._eventMood||this._goal)return;
+        var r=s.getBoundingClientRect();this.walkTarget=Math.max(14,Math.min(this._chantalActive?48:85,(cx-r.left)/r.width*100));this._walking=true;this.actor.gest=null;
     },
     _walkTo:function(x,done){this._goal={x:x,done:done};},
     // Avance vers x (en % de la scène) : accélère, puis ralentit à l'approche. Renvoie vrai une fois arrivé.
@@ -213,8 +259,22 @@ var Renderer={
         var x;do{x=15+Math.random()*(maxX-15);}while(Math.abs(x-this.currentPetX)<10);
         this.walkTarget=x;this._walking=true;
     },
+    // Geste inspiré par le temps qu'il fait, ou null
+    _skyGesture:function(){
+        if(typeof World==='undefined'||!World.on)return null;
+        var n=Weather.now,l=Weather.light,q=Math.random(),pick=function(a){return a[Math.floor(Math.random()*a.length)];};
+        if((this._soaked>.55||this._frost>.6)&&q<.55)return 'shake';
+        if(n.rain>.3)return q<.7?pick(['lookup','shake','shiver','wince']):null;
+        if(n.snow>.25)return q<.7?pick(['lookup','lookup','shiver','sneeze','joy']):null;
+        if(n.rainbow>.4||n.aurora>.3)return q<.5?'lookup':null;
+        if(n.snowed>.5)return q<.35?pick(['shiver','sneeze','lookup']):null;
+        if(l.night>.8)return q<.3?'lookup':null;
+        if(n.fog>.5)return q<.2?'sneeze':null;
+        return null;
+    },
     _pickGesture:function(pet){
         if(this._moodState==='sick')return null;
+        var sky=this._skyGesture();if(sky)return sky;
         if(this._moodState==='sad')return Math.random()<.4?'tilt':null;
         if(this._chantalActive){this._turn(1);return ['tilt','tilt','flap','joy'][Math.floor(Math.random()*4)];}
         var bag=['peck','peck','peck','scratch','scratch','tilt','tilt','shake','stretch','flap'];
