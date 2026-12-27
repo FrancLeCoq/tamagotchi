@@ -8,7 +8,7 @@
 // ═══════════════════════════════════════════════════════════
 var Ambiance=(function(){
     var cv=null,x=null,W=0,H=0,D=1,TAU=Math.PI*2,t=0;
-    var drops=[],hits=[],flakes=[],bits=[],flies=[],motes=[],glow=[],puffs=[],flock=null,star=null,bolt=null,blades=null,sprites={},nextFlock=6,nextStar=5,who=null,host='scene';
+    var drops=[],hits=[],flakes=[],bits=[],flies=[],motes=[],glow=[],puffs=[],flock=null,star=null,bolt=null,blades=null,sprites={},nextFlock=6,nextStar=5,who=null,host='scene',breeze=0;
     function rnd(a,b){return a+Math.random()*(b-a);}
     function clamp(v,a,b){return v<a?a:(v>b?b:v);}
     function trim(a,n,make){while(a.length<n)a.push(make());if(a.length>n)a.length=Math.max(0,n);}
@@ -188,12 +188,12 @@ var Ambiance=(function(){
         blades.sort(function(a,b){return b.h-a.h;});
     }
     function grass(n,dt){
-        if(!blades)meadow();
+        if(!blades)meadow();breeze+=dt*(1.5+n.wind*1.6);
         var l=Weather.light,L=l.land,white=n.snowed,summer=n.season==='printemps'||n.season==='ete',i,b;
         var pal=[];for(i=0;i<4;i++){var k=.72+.16*i,c=n.season==='automne'?[66+18*i,82+12*i,28]:[24+14*i,74+20*i,34+4*i];pal.push('rgb('+Math.round(c[0]*k*L[0]*(1-white*.2)+white*88*L[0])+','+Math.round(c[1]*k*L[1]*(1-white*.2)+white*88*L[1])+','+Math.round(c[2]*k*L[2]+white*112*L[2])+')');}
         for(i=0;i<blades.length;i++){
             b=blades[i];var far=who?b.x-who.x:999,near=who&&Math.abs(far)<who.w*.42?(1-Math.abs(far)/(who.w*.42))*(far<0?-1:1):0;b.push+=(near-b.push)*Math.min(1,dt*7);
-            var s=(b.lean+Math.sin(t*(1.5+n.wind*1.6)+b.p+b.x*.02)*(.1+.3*n.gust)-n.gust*.5+b.push*1.1)*b.h,h=b.h*(1-.35*Math.abs(b.push))*(1-.14*white),X=b.x+s,Y=H+2-h,w=b.w;
+            var s=(b.lean+Math.sin(breeze+b.p+b.x*.02)*(.1+.3*n.gust)-n.gust*.5+b.push*1.1)*b.h,h=b.h*(1-.35*Math.abs(b.push))*(1-.14*white),X=b.x+s,Y=H+2-h,w=b.w;
             x.fillStyle=pal[Math.floor(b.c*3.99)];x.beginPath();x.moveTo(b.x-w,H+3);x.quadraticCurveTo(b.x-w*.5+s*.2,H-h*.5,X,Y);x.quadraticCurveTo(b.x+w*.6+s*.25,H-h*.5,b.x+w,H+3);x.fill();
             if(white>.15&&b.c>.55&&h>9){x.strokeStyle=rgb([246,250,255],Math.min(1,.2+.85*(L[0]+L[2])/2),white*.8);x.lineWidth=w*.42;x.lineCap='round';x.beginPath();x.moveTo(b.x+s*.62,H-h*.74);x.lineTo(X,Y+1);x.stroke();}
             if(b.fl&&summer&&white<.1){ // pâquerette, bouton d'or, coquelicot
