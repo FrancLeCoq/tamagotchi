@@ -83,7 +83,7 @@ var World=(function(){
 
     'void main(){',
       'vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float foot=B.x+B.y;',
-      'vec2 i=vec2((p.x-R.x*.5)/B.z+466.5,1400.-(foot-p.y)/B.z);if(i.y>1399.)i.y=2798.-i.y;',
+      'vec2 i=vec2((p.x-R.x*.5)/(R.x>R.y*1.3?B.z*1.9:B.z)+466.5,1400.-(foot-p.y)/B.z);if(i.y>1399.)i.y=1099.+abs(mod(i.y-1399.,600.)-300.);i.x=mod(i.x,1866.);i.x=min(i.x,1866.-i.x);', // en largeur, le paysage se prolonge en miroir
       'vec2 w=sway(i);vec4 l=texture2D(L,(i+w)/vec2(933.,1400.));vec3 c=vec3(0.);',
       'if(l.a<.995)c=sky(p);',
       'if(l.a>.004){',
@@ -231,6 +231,7 @@ var World=(function(){
         if(h.width<2||s.height<2){box=null;return;}
         var im=!farm&&home==='game'&&document.querySelector('#layer-building img'),b=im&&im.naturalWidth?im.getBoundingClientRect():null;
         var desk=document.body.classList.contains('is-desktop-frame'),k=desk?s.width/933:Math.max(s.width/933,s.height/1400);
+        if(!farm&&!desk&&s.width>s.height*1.3)k=Math.min(k,s.height*.72/608); // téléphone couché : on recule pour garder le ciel
         box={w:h.width,h:h.height,top:s.top-h.top,sh:s.height,k:k,b:b&&b.width>4?[b.left-h.left,b.top-h.top,b.width,b.height]:null};
         box.hz=box.top+box.sh-(1400-(farm?600:792))*k;
         var d=Math.min(1.5,window.devicePixelRatio||1)*scale,W=Math.max(2,Math.round(box.w*d)),H=Math.max(2,Math.round(box.h*d));
