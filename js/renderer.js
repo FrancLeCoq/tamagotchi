@@ -215,13 +215,19 @@ var Renderer={
         var r=s.getBoundingClientRect();this.walkTarget=Math.max(14,Math.min(this._chantalActive?48:85,(cx-r.left)/r.width*100));this._walking=true;this.actor.gest=null;
     },
     _walkTo:function(x,done){this._goal={x:x,done:done};},
+    // Une trouvaille à aller chercher : il y court. Renvoie sa destination, ou null s'il est occupé
+    fetch:function(x,done){
+        if(this._actionLock||this._calinLock||this._asleep||this._eventMood||this._goal)return null;
+        this.actor.gest=null;this._walking=false;
+        return this._goal={x:x,done:done,run:2.1};
+    },
     // Avance vers x (en % de la scène) : accélère, puis ralentit à l'approche. Renvoie vrai une fois arrivé.
     _advance:function(x,pet,dt){
         var a=this.actor,W=this.els.scene.clientWidth||360,sc=this._petScale();
         var dx=(x-this.currentPetX)/100*W,left=Math.abs(dx),dir=dx<0?-1:1;
         if(left<.5){this._walkV=0;return true;}
         if(dir!==this.walkDir||a.facing!==dir){this._walkV=0;this._turn(dir);}
-        var max=Engine.STAGES[pet.stade].size*.33*sc*({sad:.65,sick:.5}[a.state]||1)*(pet.stade===4?.75:1);
+        var max=Engine.STAGES[pet.stade].size*.33*sc*({sad:.65,sick:.5}[a.state]||1)*(pet.stade===4?.75:1)*(this._goal&&this._goal.run||1);
         var want=Math.min(max,Math.sqrt(3.2*max*left)+4);
         this._walkV+=Math.max(-4*max*dt,Math.min(2.6*max*dt,want-this._walkV));
         var d=Math.min(left,this._walkV*dt);
@@ -378,7 +384,7 @@ var Renderer={
         this.els.scene.appendChild(big);
         var feedLoop=setInterval(function(){self._flyItemToPet(emoji,false,55,true,'bite');},1500);
         var timer=this._countdown(I18n.t('lbl_eating'),seconds,'#44cc66',function(){
-            clearInterval(feedLoop);big.remove();self._endAction();if(onEnd)onEnd();
+            clearInterval(feedLoop);big.remove();self._endAction();if(onEnd&&App.pet)onEnd();
         },3);
     },
 
@@ -396,7 +402,7 @@ var Renderer={
         this.els.scene.appendChild(book);
         var loop=setInterval(function(){self._flyItemToPet('🧠',false);},1400);
         var timer=this._countdown(I18n.t('lbl_reading'),40,'#4a90d9',function(){
-            clearInterval(loop);book.remove();self._studyLock=false;self._endAction();if(onEnd)onEnd();
+            clearInterval(loop);book.remove();self._studyLock=false;self._endAction();if(onEnd&&App.pet)onEnd();
         },3);
     },
 
@@ -410,7 +416,7 @@ var Renderer={
         this.els.scene.appendChild(big);
         var loop=setInterval(function(){self._flyItemToPet('💧',false);if(++drops%13===0&&!self._goal)self.actor.play('shake');},450);
         var timer=this._countdown(I18n.t('lbl_washing'),30,'#3498db',function(){
-            clearInterval(loop);big.remove();self._showerLock=false;self._endAction();self.actor.play('shake');if(onEnd)onEnd();
+            clearInterval(loop);big.remove();self._showerLock=false;self._endAction();self.actor.play('shake');if(onEnd&&App.pet)onEnd();
         });
     },
 
@@ -438,7 +444,7 @@ var Renderer={
         var timer=this._countdown(I18n.t('lbl_cleaning'),dur,'#e8a020',function(){
             for(var b=0;b<brooms.length;b++)brooms[b].remove();
             for(var pp=0;pp<poops.length;pp++){if(poops[pp].parentNode)poops[pp].remove();}
-            self._endAction();if(onEnd)onEnd();
+            self._endAction();if(onEnd&&App.pet)onEnd();
         });
     },
 
@@ -451,7 +457,7 @@ var Renderer={
         this.els.scene.appendChild(big);
         var loop=setInterval(function(){self._flyItemToPet('💉',true,45,false,'wince');},1500);
         var dur=opts.duration||20;
-        var finish=function(){clearInterval(loop);if(big.parentNode)big.remove();self._endAction();if(onEnd)onEnd();};
+        var finish=function(){clearInterval(loop);if(big.parentNode)big.remove();self._endAction();if(onEnd&&App.pet)onEnd();};
         if(opts.noTimer){
             // Pas de compte à rebours propre (géré par l'appelant) — on s'arrête après dur secondes
             setTimeout(finish,dur*1000);
@@ -468,7 +474,7 @@ var Renderer={
         this.els.scene.appendChild(big);
         var loop=setInterval(function(){self._flyItemToPet('🪥',false,55,true);},1500);
         var timer=this._countdown(I18n.t('lbl_brushing'),20,'#3498db',function(){
-            clearInterval(loop);big.remove();self._endAction();if(onEnd)onEnd();
+            clearInterval(loop);big.remove();self._endAction();if(onEnd&&App.pet)onEnd();
         },3);
     },
 
@@ -512,7 +518,7 @@ var Renderer={
             self.els.sceneItems.appendChild(z);setTimeout(function(){z.remove();},2000);
         },800);
         this._sleepTimer=this._countdown(I18n.t('lbl_sleeping'),seconds,'#9b59b6',function(){
-            clearInterval(self._sleepZLoop);self._sleepZLoop=null;self._endAction();if(onEnd)onEnd();
+            clearInterval(self._sleepZLoop);self._sleepZLoop=null;self._endAction();if(onEnd&&App.pet)onEnd();
         });
     },
     stopSleepAnimation:function(){
@@ -526,6 +532,7 @@ var Renderer={
     petHappyAnimation:function(){this._walking=false;this._rest=2;this.actor.play('joy');},
     showEmotion:function(e,d){this.els.emotionIcon.textContent=e;this.els.emotionBubble.classList.remove('hidden');var s=this;setTimeout(function(){s.els.emotionBubble.classList.add('hidden');},d||1500);},
     showSpeech:function(t){
+        if(Guide.on)return;
         var b=this.els.speechBubble,tx=this.els.speechText;
         tx.textContent=t;
         b.setAttribute('dir','ltr');
@@ -547,8 +554,8 @@ var Renderer={
                 setTimeout(function(){
                     var h=document.createElement('div');h.className='caress-heart';
                     h.textContent=['💕','❤️','💗','💖','💝'][Math.floor(Math.random()*5)];
-                    h.style.left=(10+Math.random()*80)+'vw';
-                    h.style.top=(20+Math.random()*60)+'vh';
+                    h.style.left=(10+Math.random()*80)+'%';
+                    h.style.top=(20+Math.random()*60)+'%';
                     h.style.setProperty('--rot',(Math.random()*40-20)+'deg');
                     h.style.fontSize=(28+Math.random()*30)+'px';
                     document.body.appendChild(h);setTimeout(function(){h.remove();},1500);
@@ -560,14 +567,15 @@ var Renderer={
         lbl.style.left='50%';lbl.style.top='35%';
         document.body.appendChild(lbl);setTimeout(function(){lbl.remove();},1800);
     },
-    showCoinAt:function(x,y){
+    showCoinAt:function(x,y,n){
+        var o=document.body.getBoundingClientRect();x-=o.left;y-=o.top; // sur ordinateur, le jeu est dans un cadre centré
         // Une seule pièce qui s'envole (plus fluide)
         var c=document.createElement('div');c.className='coin-burst';
         c.textContent='🪙';
         c.style.left=x+'px';c.style.top=y+'px';
         c.style.setProperty('--dx',(Math.random()*30-15)+'px');
         document.body.appendChild(c);setTimeout(function(){c.remove();},1000);
-        var lbl=document.createElement('div');lbl.className='coin-label';lbl.textContent='+1';
+        var lbl=document.createElement('div');lbl.className='coin-label';lbl.textContent='+'+(n||1);
         lbl.style.left=x+'px';lbl.style.top=(y-20)+'px';
         document.body.appendChild(lbl);setTimeout(function(){lbl.remove();},1200);
     },

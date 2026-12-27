@@ -27,7 +27,7 @@ var Features = {
             texteKey:'ev_fox_text',
             choix:[
                 {labelKey:'ev_fox_c1', effet:function(p){
-                    var cout=Math.floor((p.coins||0)*0.1);
+                    var cout=Math.floor((p.coins||0)*Features.foxTax()/100);
                     // La taxe est prélevée à la fin (quand le chasseur part), de façon synchronisée avec l'animation
                     Features._runChasseur(p,cout);
                     return I18n.t('ev_fox_r1',{c:cout});
@@ -77,7 +77,11 @@ var Features = {
     EVENT_CHANCE: 0.35,
 
     EVENT_QUOTA:{renard:1,tempete:2,malade:1,ami:2},
+    // Part de la cagnotte prise par le chasseur ; l'épouvantail du jardin fait la moitié du travail
+    foxTax:function(){return Garden.has('epouvantail')?5:10;},
+
     maybeTriggerEvent:function(pet){
+        if(Guide.on)return;
         if(!pet||pet.estMort||pet.isSleeping)return;
         if(App.paused)return;
         // Ne pas déclencher d'événement si une action/animation est en cours (évite la superposition)
@@ -436,7 +440,7 @@ var Features = {
         ev.choix.forEach(function(ch){
             var b=document.createElement('button');
             b.className='event-choice-btn';
-            b.textContent=I18n.t(ch.labelKey);
+            b.textContent=I18n.t(ch.labelKey,{p:Features.foxTax()});
             b.addEventListener('click',function(){
                 var res=ch.effet(pet);
                 self.addJournal(pet,ev.emoji+' '+I18n.t(ev.titreKey)+' — '+res);
@@ -478,7 +482,9 @@ var Features = {
         {id:'caress5', texteKey:'q_caress5', cible:5, reward:20, track:'caress'},
         {id:'eggs5', texteKey:'q_eggs5', cible:5, reward:35, track:'eggs'},
         {id:'heal1', texteKey:'q_heal1', cible:1, reward:25, track:'heal'},
-        {id:'study1', texteKey:'q_study1', cible:1, reward:20, track:'study'}
+        {id:'study1', texteKey:'q_study1', cible:1, reward:20, track:'study'},
+        {id:'find3', texteKey:'q_find3', cible:3, reward:35, track:'find'},
+        {id:'night2', texteKey:'q_night2', cible:2, reward:35, track:'night'}
     ],
 
     _dayNumber:function(){return Math.floor(Date.now()/86400000);},

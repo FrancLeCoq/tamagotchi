@@ -18,10 +18,10 @@ var Weather={
     init:function(){
         var self=this;
         this.startTime=Date.now();
-        this.startHour=(typeof App!=='undefined'&&App.pet&&App.pet.startRealHour!==undefined)
-            ?App.pet.startRealHour:new Date().getHours();
-
-        this._day0=Math.floor(Date.now()/864e5);this._settle=true;
+        // Parti de l'heure de sa naissance, le temps continue de passer entre deux visites : chacune a son moment de la journée
+        var p=typeof App!=='undefined'&&App.pet;
+        var born=p&&p.neLe||this.startTime,h=p&&p.startRealHour!==undefined?p.startRealHour+Math.max(0,this.startTime-born)/this.HOUR_MS:new Date().getHours();
+        this.startHour=h%24;this._day0=Math.floor(born/864e5)+Math.floor(h/24);this._settle=true;
         this.updateBuilding();this.updateClock();
         if(!this._clockIv)this._clockIv=setInterval(function(){self.updateBuilding();self.updateClock();self._checkRocketLaunch();},2000);
         if(typeof World==='undefined'||!World.start())this.plain();
