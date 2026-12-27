@@ -15,6 +15,9 @@ A full Tamagotchi-style game playable directly inside Telegram. Raise **Francis*
 - **Mini-games**: Catch the grains, Catch the food, Roost Clicker, Tic-tac-toe, Mini Sudoku, Reading
 - **Enclosure / farm**: buy hens, feed and clean the pen, collect eggs for coins
 - **Random events** with timed choices: Foxes attack, Storm, Covid19 pandemic, Chantal's visit
+- **Guided tour**: on first launch Francis himself explains, in a few speech bubbles, how to earn coins and how to spend them (`js/guide.js`, replayable from “More”)
+- **Finds & album**: 16 little treasures appear in the meadow depending on the weather, the time and the season; tap one and Francis runs to fetch it for coins. The album survives Francis (`js/finds.js`)
+- **Garden**: flower bed, lantern, windmill, scarecrow, birdhouse and wishing well stand in the scene, follow the light, wind and snow, and each has a real effect (`js/garden.js`, drawings in `js/art.js`)
 - **Living world**: sky, clouds, sun, moon phases, stars, wind, shadows and puddles are computed live and shared by the splash screen, the main scene and the enclosure
 - **Living weather**: rain, thunderstorms, snow, mist, wind, rainbows and northern lights, following the real season (snow in winter, petals in spring, leaves in autumn)
 - **Characters in relief**: lit by the sun, the moon and the lightning; Francis turns his head towards your finger, walks where you tap, gets wet, shivers in the snow and jumps at thunder
@@ -50,7 +53,7 @@ Backend (shared with the other Franc games): `https://mubqtnqulpyehkgubhnh.supab
 
 Events trigger during play, each with a ~10s intro animation, a choice, and a ~10s outcome animation:
 
-- **Foxes** 🦊 — hide Francis and call the hunter (pay a −10% pot tax, coins fly away as he leaves) or risk it.
+- **Foxes** 🦊 — hide Francis and call the hunter (pay a −10% pot tax, −5% with the scarecrow, coins fly away as he leaves) or risk it.
 - **Storm** 🌪️ — tornadoes roam the whole screen with heavy rain; hide Francis or "learn to fly".
 - **Covid19** 🦠 — red/blue siren décor and floating viruses; vaccinate (viruses fade out) or refuse.
 - **Chantal's visit** 👩‍🌾 — hug her (hearts) or collect the eggs (coins); the animation runs until she leaves.

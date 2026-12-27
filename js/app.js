@@ -323,6 +323,9 @@ var App={
         });
         var be=document.getElementById('btn-envelope');if(be)be.addEventListener('click',function(){Features.renderQuests(self.pet);document.getElementById('quests-screen').classList.remove('hidden');self.markQuestsSeen();});
         var bj=document.getElementById('btn-journal');if(bj)bj.addEventListener('click',function(){Features.renderJournal(self.pet);document.getElementById('more-screen').classList.add('hidden');document.getElementById('journal-screen').classList.remove('hidden');});
+        document.getElementById('btn-album').addEventListener('click',function(){Finds.render(document.getElementById('album-list'));document.getElementById('album-screen').classList.remove('hidden');});
+        document.getElementById('btn-guide').addEventListener('click',function(){document.getElementById('more-screen').classList.add('hidden');if(Garden.free(true))Guide.start();else Renderer.toast(I18n.t('gd_busy'));});
+        document.querySelectorAll('[data-tab]').forEach(function(b){b.addEventListener('click',function(){self._shopTab=b.dataset.tab;self.openHousing();});});
         document.getElementById('btn-nav-more').addEventListener('click',function(){document.getElementById('more-screen').classList.remove('hidden');});
         document.getElementById('btn-heal-direct').addEventListener('click',function(){self.doHeal();});
         document.getElementById('btn-toilette').addEventListener('click',function(){self.doToilet();});
@@ -348,25 +351,33 @@ var App={
         document.getElementById('btn-play-catch').addEventListener('click',function(){self.doCatch();});
         document.getElementById('btn-play-roost').addEventListener('click',function(){self.doRoost();});
         document.getElementById('food-grid').addEventListener('click',function(e){var item=e.target.closest('[data-food]');if(item)self.doFeed(item.dataset.food);});
-        document.getElementById('btn-reset').addEventListener('click',function(){document.getElementById('more-screen').classList.add('hidden');if(confirm(I18n.t('t_reset_confirm'))){Storage.clear();self.pet=null;document.getElementById('game-screen').classList.remove('active');document.getElementById('splash-screen').classList.add('active');self.showSplash();}});
+        document.getElementById('btn-reset').addEventListener('click',function(){document.getElementById('more-screen').classList.add('hidden');if(confirm(I18n.t('t_reset_confirm'))){Storage.clear();Finds.reset();Guide.forget();self.pet=null;document.getElementById('game-screen').classList.remove('active');document.getElementById('splash-screen').classList.add('active');self.showSplash();}});
 
         // Touch
         var touch=document.getElementById('scene-touch');
         ['pointerdown','pointermove'].forEach(function(ev){touch.addEventListener(ev,function(e){if(self.pet&&!self.pet.estMort&&!self.paused)Renderer.lookAtPoint(e.clientX,e.clientY,ev==='pointerdown');},{passive:true});});
-        touch.addEventListener('click',function(e){if(self.pet&&!self.pet.estMort&&!self.paused&&!self.isSwiping&&!self._nearPet(e.clientX,e.clientY))Renderer.goTo(e.clientX);});
+        touch.addEventListener('click',function(e){
+            if(!self.pet||self.pet.estMort||self.paused||self.isSwiping||Date.now()-self._gardenT<700)return;
+            if(Garden.tap(e.clientX,e.clientY))self._gardenT=Date.now();
+            else if(!self._nearPet(e.clientX,e.clientY))Renderer.goTo(e.clientX);
+        });
         touch.addEventListener('touchstart',function(e){self.touchStartX=e.touches[0].clientX;self.touchStartY=e.touches[0].clientY;self.isSwiping=false;},{passive:true});
         touch.addEventListener('touchmove',function(e){if(Math.abs(e.touches[0].clientX-self.touchStartX)>12||Math.abs(e.touches[0].clientY-self.touchStartY)>12)self.isSwiping=true;},{passive:true});
         touch.addEventListener('touchend',function(e){
             if(!self.pet||self.pet.estMort||self.paused)return;
             var cx=e.changedTouches[0].clientX,cy=e.changedTouches[0].clientY;
             if(self.isSwiping&&self._nearPet(self.touchStartX,self.touchStartY)){Engine.caress(self.pet);Renderer.petCaress();Features.trackQuest(self.pet,'caress',1);Renderer.showHeartAt(cx,cy-20);Renderer.toast('💕');Renderer.update(self.pet);Storage.save(self.pet);}
-            else if(!self.isSwiping&&self._nearPet(cx,cy)){Engine.petClick(self.pet);Renderer.petPulse();Renderer.showCoinAt(cx-10,cy-20);Renderer.update(self.pet);Storage.save(self.pet);}
+            else if(!self.isSwiping&&Garden.tap(cx,cy))self._gardenT=Date.now(); // le « click » qui suit ne compte pas deux fois
+            else if(!self.isSwiping&&self._nearPet(cx,cy))self.tapPet(cx,cy);
         });
-        touch.addEventListener('click',function(e){if(!self.pet||self.pet.estMort||self.paused||'ontouchstart' in window)return;if(self._nearPet(e.clientX,e.clientY)){Engine.petClick(self.pet);Renderer.petPulse();Renderer.showCoinAt(e.clientX-10,e.clientY-20);Renderer.update(self.pet);Storage.save(self.pet);}});
+        touch.addEventListener('click',function(e){if(!self.pet||self.pet.estMort||self.paused||'ontouchstart' in window||Date.now()-self._gardenT<700)return;if(self._nearPet(e.clientX,e.clientY))self.tapPet(e.clientX,e.clientY);});
 
         document.querySelectorAll('[data-close]').forEach(function(btn){btn.addEventListener('click',function(){var id=btn.getAttribute('data-close');if(id==='farm-screen'){Farm.close();clearInterval(self.farmWalkLoop);}document.getElementById(id).classList.add('hidden');});});
     },
 
+    _gardenT:0, // dernier appui pris par le jardin ou une trouvaille
+    // Toucher Francis : une pièce
+    tapPet:function(cx,cy){Engine.petClick(this.pet);Renderer.petPulse();Renderer.showCoinAt(cx-10,cy-20);Renderer.update(this.pet);Storage.save(this.pet);},
     _nearPet:function(cx,cy){var pw=document.getElementById('pet-wrapper');if(!pw)return false;var r=pw.getBoundingClientRect(),m=40;return cx>r.left-m&&cx<r.right+m&&cy>r.top-m&&cy<r.bottom+m;},
     openWallet:function(){
         this._walletOpenedAt=Date.now();
@@ -395,6 +406,7 @@ var App={
         var self=this;
         if(typeof Features!=='undefined'&&Features._clearTmp)Features._clearTmp();
         if(typeof Renderer!=='undefined'&&Renderer.clearEventArtifacts)Renderer.clearEventArtifacts();
+        Finds.clear();
         Renderer.stopSleepAnimation(); // sinon le nouveau poussin hérite de la sieste de l'ancien
         this.pet=Engine.createPet('Francis');this._deathShown=false;Storage.save(this.pet);
         this.playBirthVideo(function(){
@@ -471,6 +483,7 @@ var App={
         this.initAudio();this.updateAudio();
         Storage.save(this.pet);
         requestAnimationFrame(function(){requestAnimationFrame(function(){Renderer.update(self.pet);Weather.init();self.startLoops();self.updateQuestDot();self.updateHolderBadge();self.detectFranc(true);
+            Finds.badge();Guide.auto();
             // Si le coq dort encore en rouvrant l'app, on relance l'animation/compte à rebours
             // du temps restant ; s'il a fini de dormir, updateStats l'a déjà réveillé.
             if(self.pet&&self.pet.isSleeping&&!self.pet.estMort){
@@ -491,7 +504,7 @@ var App={
         (function move(){
             self.moveLoop=requestAnimationFrame(move);
             var now=performance.now(),dt=Math.min(.1,(now-prev)/1000);prev=now;
-            if(self.pet&&!self.pet.estMort&&!self.paused)Renderer.tickMovement(self.pet,dt);
+            if(self.pet&&!self.pet.estMort&&!self.paused){Renderer.tickMovement(self.pet,dt);Garden.tick(dt);}
         })();
         this.saveInterval=setInterval(function(){Storage.save(self.pet);},60000);
         this.speechInterval=setInterval(function(){if(self.pet&&!self.pet.estMort&&!self.pet.isSleeping&&!self.paused&&Math.random()<.4){var m=Engine.getMood(self.pet);if(m!=='ok')Renderer.showSpeech(Engine.getDialogue(self.pet));}},12000);
@@ -565,6 +578,11 @@ var App={
             this._skyLabel=label;el.textContent=label;el.style.display=label?'block':'none';
             el.classList.remove('faded');clearTimeout(this._skyT);this._skyT=setTimeout(function(){el.classList.add('faded');},9000);
         }
+    },
+    // Une annonce au même endroit que la météo
+    announce:function(text,ms){
+        var el=document.getElementById('weather-banner');el.textContent=text;el.style.display='block';el.classList.remove('faded');
+        clearTimeout(this._skyT);this._skyT=setTimeout(function(){el.classList.add('faded');},ms);
     },
     updateQuestDot:function(){
         if(!this.pet)return;
@@ -860,6 +878,11 @@ var App={
     openStats:function(){if(!this.pet)return;document.getElementById('stats-detail').innerHTML=Renderer.renderStatsDetail(this.pet);document.getElementById('stats-screen').classList.remove('hidden');},
     openHousing:function(){
         if(!this.pet)return;var list=document.getElementById('housing-list');list.innerHTML='';var self=this;
+        var garden=this._shopTab==='garden',plot=document.getElementById('garden-list');
+        document.querySelectorAll('[data-tab]').forEach(function(b){b.classList.toggle('on',(b.dataset.tab==='garden')===garden);});
+        list.classList.toggle('hidden',garden);plot.classList.toggle('hidden',!garden);
+        // Acheté : on referme, pour voir l'objet sortir de terre
+        if(garden)Garden.render(plot,function(id,msg){document.getElementById('housing-screen').classList.add('hidden');Renderer.sceneNotif(msg);Garden.welcome(id);});
         for(var i=0;i<Engine.HOUSING.length;i++){var h=Engine.HOUSING[i],isCur=i===this.pet.housingLevel,isNext=i===this.pet.housingLevel+1;
         var cls='housing-item'+(isCur?' current':'')+(i>this.pet.housingLevel+1?' locked':'')+(isNext&&this.pet.coins>=h.cost?' can-buy':'');
         list.innerHTML+='<div class="'+cls+'" data-housing="'+i+'"><span class="housing-emoji">'+h.emoji+'</span><div class="housing-info"><div class="housing-name">'+Engine.tName(h)+'</div><div class="housing-cost">'+(h.cost||I18n.t('m_free'))+' 🪙</div></div></div>';}
