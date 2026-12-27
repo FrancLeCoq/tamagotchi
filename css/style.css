@@ -764,6 +764,22 @@ body.monde .countdown-display{top:32px;z-index:19}
 .countdown-display *{font-family:inherit}
 /* barre du haut sur une seule ligne, même riche et sur petit écran */
 .tb-clock,.tb-coins,.tb-level{white-space:nowrap}
-@media(max-width:385px){.top-bar{padding-left:7px;padding-right:7px}.tb-clock,.tb-coins{font-size:12px;padding:3px 7px}.tb-envelope{font-size:19px;padding:0}.tb-level{font-size:13px}.tb-avatar{gap:3px}.tb-avatar-ring-wrap{width:38px;height:38px}.tb-lock{width:31px;height:31px}}
+body.etroit .top-bar{padding-left:7px;padding-right:7px}
+body.etroit .tb-clock,body.etroit .tb-coins{font-size:12px;padding:3px 7px}
+body.etroit .tb-envelope{font-size:19px;padding:0}
+body.etroit .tb-level{font-size:13px}
+body.etroit .tb-avatar{gap:3px}
+body.etroit .tb-avatar-ring-wrap{width:38px;height:38px}
+body.etroit .tb-lock{width:31px;height:31px}
+/* l'annonce de la météo se range à droite du bouton de l'enclos */
+body.etroit .weather-banner{left:62px;right:10px;width:-moz-fit-content;width:fit-content;max-width:calc(100% - 72px);box-sizing:border-box;margin:0 auto;transform:none;font-size:11px;padding:6px 10px;overflow:hidden;text-overflow:ellipsis}
+body.etroit .weather-banner.faded{transform:translateY(-8px)}
+body.mini .sp-row{gap:7px}
+body.mini .sp-label{font-size:8.5px;min-width:36px}
+body.mini .sp-label-main{font-size:10px;min-width:46px}
+body.mini .sp-pct{font-size:8.5px;min-width:23px}
+body.mini .sp-icon{font-size:10px}
+body.mini .tb-clock,body.mini .tb-coins{font-size:11px;padding:3px 6px}
+body.mini .bottom-nav{padding-left:2px;padding-right:2px}
 .cd-label{color:#e6dcff!important}
 .cd-num{font-family:inherit}
