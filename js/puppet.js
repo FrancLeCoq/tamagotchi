@@ -70,13 +70,19 @@ var Puppet=(function(){
         return {w:[[BODY,Math.max(0,1-head-tail-wing-prop)],[HEAD,head],[TAIL,tail],[WING,wing],[PROP,prop]],face:f,wave:wave};
     }
 
+    // Profondeur (en pixels du dessin) lue dans assets/relief : 0 au bord, maximum au milieu du ventre
+    function depthAt(r,x,y){
+        var d=r.deep;if(!d)return 0;
+        var i=clamp(Math.round(x/r.w*d.w),0,d.w-1),j=clamp(Math.round(y/r.h*d.h),0,d.h-1);
+        return d.v[j*d.w+i]/255*150*r.u;
+    }
     function buildMesh(r){
         var V=[],I=[],n=0;
-        function vert(x,y,w,f,wv){
+        function vert(x,y,w,f,wv,hd){
             w=w.slice().sort(function(a,b){return b[1]-a[1];});
             while(w.length<4)w.push([0,0]);
             var s=w[0][1]+w[1][1]+w[2][1]+w[3][1];
-            V.push(x,y,w[0][0],w[1][0],w[2][0],w[3][0],w[0][1]/s,w[1][1]/s,w[2][1]/s,w[3][1]/s,f,wv);
+            V.push(x,y,w[0][0],w[1][0],w[2][0],w[3][0],w[0][1]/s,w[1][1]/s,w[2][1]/s,w[3][1]/s,f,wv,depthAt(r,x,y),hd||0);
             return n++;
         }
         function grid(cols,rows,first){
@@ -109,17 +115,17 @@ var Puppet=(function(){
         }
         // Corps : colonnes calées sur chaque point du bord bas
         var xs=[],x0=r.box[0]-3,x1=r.box[2]+3,i;
-        for(i=0;i<=20;i++)xs.push(x0+(x1-x0)*i/20);
+        for(i=0;i<=30;i++)xs.push(x0+(x1-x0)*i/30);
         for(i=0;i<r.hem.length;i++)if(r.hem[i][0]>x0&&r.hem[i][0]<x1)xs.push(r.hem[i][0]);
         xs.sort(function(a,b){return a-b;});
         var cols=[xs[0]];for(i=1;i<xs.length;i++)if(xs[i]-cols[cols.length-1]>.4)cols.push(xs[i]);
-        var ROWS=24,start=n,top=r.box[1]-3;
+        var ROWS=34,start=n,top=r.box[1]-3;
         for(i=0;i<cols.length;i++){
             var hy=hemAt(r.hem,cols[i]);
             for(var j=0;j<ROWS;j++){
                 var yy=top+(hy-top)*j/(ROWS-1),k=weights(r,cols[i],yy);
                 if(r.kind==='quad')thighs(k.w,cols[i],yy);
-                vert(cols[i],yy,k.w,k.face,k.wave);
+                vert(cols[i],yy,k.w,k.face,k.wave,k.w[1][1]);
             }
         }
         grid(cols.length,ROWS,start);
@@ -158,9 +164,12 @@ var Puppet=(function(){
         r.px=hx;r.py=hy; // pivot du bassin
         r.stride=(r.stride||(r.kind==='quad'?66:(human?66:98)))*(r.stride?1:r.u);
         r.view=[r.w/2-(r.w/2+165*r.u),r.box[1]-150*r.u,r.w/2+(r.w/2+165*r.u),r.box[3]+22*r.u];
-        r.img=new Image();
-        r.img.onload=function(){r.ready=true;};
-        r.img.src=r.src;
+        // Zone affichée : la vue, plus la place de l'ombre portée
+        r.frame=[r.view[0]-90*r.u,r.view[1],r.view[2]+90*r.u,r.box[3]+(r.legs.length?210:22)*r.u];
+        var wait=2,got=function(){if(--wait===0&&r.img.naturalWidth)r.ready=true;};
+        r.img=new Image();r.img.onload=got;
+        r.rel=new Image();r.rel.onload=got;r.rel.onerror=function(){r.rel=null;got();}; // sans relief : le dessin reste plat
+        r.img.src=r.src;r.rel.src='assets/relief/'+name+'.jpg';
         return rigs[name]=r;
     }
     function rigName(src){return (src||'').split('/').pop().replace(/\.png.*$/,'');}
@@ -213,13 +222,14 @@ var Puppet=(function(){
     //  MOUVEMENTS
     //  Angles en radians, positif = vers l'avant. Distances pour un corps de 530 px.
     //  b=corps, h=tête, f=visage (rotation 3/4), t=queue, w=aile, c=pièce
+    //  yb, yh : le corps, la tête pivotent dans l'espace (positif = vers l'avant)   ph : la tête se lève (-) ou se baisse (+)
     //  lid : -1 œil ouvert … .8 fermé
     // ═══════════════════════════════════════════════════════
     // Largeur pendant un demi-tour : on passe par une silhouette « de face », jamais par une tranche
     function turnW(f){return (f<0?-1:1)*Math.max(.44,Math.abs(f));}
-    function newPose(){return {bx:0,by:0,br:0,bsx:1,bsy:1,hx:0,hy:0,hr:0,fx:0,fy:0,tr:0,wr:0,ws:0,cr:0,lid:-1,jump:0,gx:0,gy:0,gr:0,feet:[{x:0,y:0,r:0},{x:0,y:0,r:0},{x:0,y:0,r:0},{x:0,y:0,r:0}]};}
+    function newPose(){return {yb:0,yh:0,ph:0,bx:0,by:0,br:0,bsx:1,bsy:1,hx:0,hy:0,hr:0,fx:0,fy:0,tr:0,wr:0,ws:0,cr:0,lid:-1,jump:0,gx:0,gy:0,gr:0,feet:[{x:0,y:0,r:0},{x:0,y:0,r:0},{x:0,y:0,r:0},{x:0,y:0,r:0}]};}
     function resetPose(p){
-        p.bx=p.by=p.br=p.hx=p.hy=p.hr=p.fx=p.fy=p.tr=p.wr=p.ws=p.cr=p.jump=p.gx=p.gy=p.gr=0;p.bsx=p.bsy=1;p.lid=-1;
+        p.bx=p.by=p.br=p.hx=p.hy=p.hr=p.fx=p.fy=p.tr=p.wr=p.ws=p.cr=p.jump=p.gx=p.gy=p.gr=p.yb=p.yh=p.ph=0;p.bsx=p.bsy=1;p.lid=-1;
         for(var i=0;i<4;i++)p.feet[i].x=p.feet[i].y=p.feet[i].r=0;
     }
     function lidTo(p,v,w){p.lid=Math.max(p.lid,-1+(v+1)*w);}
@@ -306,6 +316,13 @@ var Puppet=(function(){
             for(var i=0;i<4;i++){var fr=i%2;p.feet[i].x+=j*(fr?24:-24);p.feet[i].y-=j*(fr?12:2);p.feet[i].r+=j*(fr?-.3:.6);}
         }},
         startle:{d:.5,f:function(p,u){var j=Math.sin(clamp((u-.12)/.7,0,1)*Math.PI),c=ss(0,.1,u)*(1-ss(.12,.3,u));p.jump+=44*j;p.by+=9*c;p.hr-=.16*j;p.hy-=8*j;p.br-=.07*j;p.tr+=.35*j;}},
+        // Météo : il frissonne, éternue, lève le nez vers le ciel
+        shiver:{d:1.9,f:function(p,u,s){var e=hold(u,.15,.75),o=Math.sin(s*TAU*13);p.bx+=1.9*o*e;p.br+=.008*o*e;p.by+=9*e;p.bsx+=.04*e;p.bsy-=.02*e;p.hy+=11*e;p.hx-=4*e;p.hr+=.05*e+.012*Math.sin(s*TAU*13-1)*e;p.wr+=.09*e;p.tr-=.1*e;lidTo(p,-.1,e);}},
+        sneeze:{d:1.7,f:function(p,u,s){
+            var a=ss(0,.42,u)*(1-ss(.46,.52,u)),j=ss(0,.1,fract(u*7))*a*.12,b=ss(.47,.53,u)*(1-ss(.6,.95,u));
+            p.hr-=(.24+j)*a;p.hy-=9*a;p.ph-=.16*a;p.br-=.05*a;p.hr+=.42*b;p.hy+=26*b;p.hx+=17*b;p.br+=.13*b;p.by+=10*b;p.wr+=.35*b;p.tr+=.35*b;p.ph+=.12*b;lidTo(p,.95,Math.max(ss(.25,.42,u)*(1-ss(.5,.55,u)),b));
+        }},
+        lookup:{d:3.2,f:function(p,u,s,a){var e=hold(u,.14,.82),q=Math.sin(s*1.7)*a.gSide;p.hr-=(.13-.03*q)*e;p.ph-=.2*e;p.yh+=.12*q*e;p.hy-=6*e;p.hx+=3*q*e;p.fy-=6*e;p.fx+=3*q*e;p.br-=.02*e;p.tr+=.05*e;lidTo(p,-.98,e*.6);}},
         wave:{d:2.2,f:function(p,u,s){var e=hold(u,.15,.8);p.hr+=.06*Math.sin(s*5.5)*e;p.br+=.025*Math.sin(s*5.5-.5)*e;p.by-=5*Math.abs(Math.sin(s*5.5))*e;lidTo(p,.55,e*ss(.3,.4,u)*(1-ss(.6,.7,u)));}}
     };
 
@@ -362,11 +379,11 @@ var Puppet=(function(){
         this.sac={hr:0,fx:0,fy:0,hx:0,hy:0};this.nextSac=0;
         this.blink=1;this.nextBlink=rnd(.5,4);
         this.talkT=0;this.mover=null;
-        this.sad=0;this.mood=0;this.quiv=0;this.tears=[];this.nextTear=rnd(.3,.9);this.eye=0; // chagrin voulu, chagrin affiché, sanglot, larmes
+        this.sad=0;this.mood=0;this.quiv=0;this.tears=[];this.nextTear=rnd(.3,.9);this.eye=0;this.gazeT=this.gazeX=this.gazeY=0; // chagrin voulu, chagrin affiché, sanglot, larmes
         var human=this.rig&&(this.rig.kind==='biped'||this.rig.kind==='ghost');
         // Oiseau : la tête bouge par à-coups vifs. Humain : mouvements amples et doux.
         this.sp={hr:new Spring(human?.9:3.8,.85),fx:new Spring(human?1:4.2,.9),fy:new Spring(human?1:4.2,.9),hx:new Spring(human?.9:3.8,.85),hy:new Spring(human?.9:3.8,.85),
-            tail:new Spring(2.1,.32),tailY:new Spring(2.4,.3),prop:new Spring(1.5,.16),squash:new Spring(3.6,.26),wave:new Spring(1,1)};
+            lx:new Spring(human?.9:1.9,.8),ly:new Spring(human?.9:2.2,.85),tail:new Spring(2.1,.32),tailY:new Spring(2.4,.3),prop:new Spring(1.5,.16),squash:new Spring(3.6,.26),wave:new Spring(1,1)};
         this.wave=0;this.slow=human;
     }
     Actor.prototype={
@@ -376,6 +393,8 @@ var Puppet=(function(){
             else this.rig=null;               // dessin sans gréement : l'image d'origine s'affiche telle quelle
         },
         setState:function(s){if(STATES[s])this.state=s;},
+        // Regarde vers un point : x vers la droite de l'écran, y vers le bas, de -1 à 1. Sans argument, il reprend sa vie.
+        lookAt:function(x,y,secs){if(x===undefined){this.gazeT=0;return;}this.gazeX=clamp(x,-1,1);this.gazeY=clamp(y,-1,1);this.gazeT=secs||1.5;},
         setMood:function(sad){this.sad=sad?1:0;}, // le visage devient triste (ou se console) en douceur
         play:function(g){
             var G=GESTURES[g];if(!G)return;
@@ -480,7 +499,14 @@ var Puppet=(function(){
             }
             p.hr+=sp.hr.step(this.sac.hr,dt);p.fx+=sp.fx.step(this.sac.fx,dt);p.fy+=sp.fy.step(this.sac.fy,dt);p.hx+=sp.hx.step(this.sac.hx,dt);p.hy+=sp.hy.step(this.sac.hy,dt);
 
-            if(this.walkW>.002)walkPose(p,this,r,this.walkW);
+            // Volume : la tête pivote avec le regard, le corps accompagne avec un peu de retard
+            var side=this.face<0?-1:1,gz=this.gazeT>0&&!asleep?Math.min(1,this.gazeT*3):0;if(gz)this.gazeT-=dt;
+            var lx=sp.lx.step(gz*this.gazeX*side,dt),ly=sp.ly.step(gz*this.gazeY,dt);
+            p.yh+=p.fx*.024+lx*.42;p.ph+=p.fy*.016+ly*.2;p.hr+=ly*.1+lx*.03;p.hx+=lx*7;p.hy+=ly*5;p.fx+=lx*4;p.fy+=ly*4;
+            p.yh=clamp(p.yh,-.46,.3);p.yb+=lx*.12+.035*wob(t*.55,this.seed*9)*(asleep?0:1);
+            if(this.walkW>.002){walkPose(p,this,r,this.walkW);p.yb+=.1*Math.sin(this.phase*TAU)*this.walkW;p.yh-=.06*Math.sin(this.phase*TAU)*this.walkW;}
+            // Vent : la tête rentre un peu, la queue se couche
+            var gust=(this.indoor?STUDIO:light).wind*side;if(gust){p.tr+=gust*(.12+.05*Math.sin(t*5.3+this.seed*7));p.br+=gust*.025;p.wr+=Math.abs(gust)*.05*(1+Math.sin(t*9));}
 
             // Petits gestes spontanés
             if(this.auto&&!this.gest&&this.state==='idle'&&this.walkW<.1){
@@ -494,7 +520,7 @@ var Puppet=(function(){
             if(this.talkT>0){this.talkT-=dt;var te=ss(0,.25,this.talkT);p.hr+=.05*te*Math.sin(t*15);p.hy-=3*te*Math.abs(Math.sin(t*15));}
 
             // Demi-tour : pivote rapidement avec un petit pas
-            if(this.face!==this.facing){this.face+=clamp(this.facing-this.face,-dt*9,dt*9);var tn=1-this.face*this.face;p.by-=7*tn;p.br+=.03*tn;}
+            if(this.face!==this.facing){this.face+=clamp(this.facing-this.face,-dt*9,dt*9);var tn=1-this.face*this.face;p.by-=7*tn;p.br+=.03*tn;p.yb-=.55*tn;p.yh-=.25*tn;}
 
             // Rebond au toucher
             var q=sp.squash.step(0,dt);p.bsy-=q*.9;p.bsx+=q*.7;p.by+=q*50;
@@ -518,18 +544,22 @@ var Puppet=(function(){
     // ═══════════════════════════════════════════════════════
     //  RENDU WEBGL (un seul contexte, partagé)
     // ═══════════════════════════════════════════════════════
-    var VS='attribute vec2 a_p;attribute vec4 a_i;attribute vec4 a_w;attribute vec2 a_x;'+
-        'uniform vec3 u_b['+(NB*2)+'];uniform vec4 u_r;uniform vec2 u_f;uniform vec3 u_v;varying vec2 v_p;'+
+    var VS='attribute vec2 a_p;attribute vec4 a_i;attribute vec4 a_w;attribute vec4 a_x;'+
+        'uniform vec3 u_b['+(NB*2)+'];uniform vec4 u_r;uniform vec2 u_f;uniform vec4 u_v;uniform vec3 u_y;uniform vec2 u_o;varying vec2 v_p;varying vec3 v_a;'+
         'vec2 sk(float i,vec3 p){int k=int(i+.5)*2;return vec2(dot(u_b[k],p),dot(u_b[k+1],p));}'+
-        'void main(){v_p=a_p;float s=u_v.y-a_p.y*u_v.z+a_p.x*.012;'+
-        'vec3 p=vec3(a_p+u_f*a_x.x+vec2(sin(s),cos(s*.8)*.45)*u_v.x*a_x.y,1.);'+
-        'vec2 q=sk(a_i.x,p)*a_w.x+sk(a_i.y,p)*a_w.y+sk(a_i.z,p)*a_w.z+sk(a_i.w,p)*a_w.w;'+
+        'vec2 all(vec3 p){return sk(a_i.x,p)*a_w.x+sk(a_i.y,p)*a_w.y+sk(a_i.z,p)*a_w.z+sk(a_i.w,p)*a_w.w;}'+
+        // le dessin a une épaisseur (a_x.z) : en pivotant, ce qui est devant se déplace plus que le bord
+        'void main(){v_p=a_p;float s=u_v.y-a_p.y*u_v.z+a_p.x*.012,h=a_x.w,g=u_y.x+u_y.y*h;'+
+        'vec2 p=a_p+u_f*a_x.x+vec2(sin(s)+u_v.w,cos(s*.8)*.45)*u_v.x*a_x.y;'+
+        'p.x+=a_x.z*g-(p.x-mix(u_o.x,u_o.y,h))*g*g*.5;p.y+=a_x.z*u_y.z*h;'+
+        'vec2 q=all(vec3(p,1.));v_a=vec3(normalize(all(vec3(1.,0.,0.))+vec2(1e-4,0.)),g);'+
         'gl_Position=vec4(q*u_r.xy+u_r.zw,0.,1.);}';
     // Le visage se joue ici, sur l'unique dessin du personnage. u_m = tristesse, de 0 à 1.
     //  jaw  : replie le bec en moue. Six courbes données en 4 points : haut, lèvre, mandibule, menton, puis lèvre et menton tristes
     //  brow : remonte le bout intérieur des sourcils      lid : paupière couleur peau bordée d'un trait, larmes au bord de l'œil
     var FS='#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n'+
-        'varying vec2 v_p;uniform sampler2D u_t;uniform vec2 u_s;uniform vec4 u_e0;uniform vec4 u_e1;uniform float u_l;uniform vec3 u_c;'+
+        'varying vec2 v_p;varying vec3 v_a;uniform sampler2D u_t;uniform sampler2D u_q;uniform vec4 u_k;uniform vec4 u_L;uniform vec3 u_S;uniform vec3 u_A;uniform vec3 u_G;uniform vec3 u_R;uniform vec3 u_Z;'+
+        'uniform vec2 u_s;uniform vec4 u_e0;uniform vec4 u_e1;uniform float u_l;uniform vec3 u_c;'+
         'uniform float u_m;uniform vec4 u_j[6];uniform vec2 u_x;uniform vec4 u_w0;uniform vec4 u_w1;uniform float u_n;'+
         'float ink=0.;vec2 jaw(vec2 p){float t=(p.x-u_x.x)/u_x.y,w=smoothstep(-.34,0.,t)*(1.-smoothstep(1.,1.16,t))*u_m;if(w<=0.)return p;'+
         'float s=clamp(t,0.,1.),a=s-1./3.,b=s-2./3.,c=s-1.;vec4 k=vec4(-4.5*a*b*c,13.5*s*b*c,-13.5*s*a*c,4.5*s*a*b);'+
@@ -549,9 +579,22 @@ var Puppet=(function(){
         'c=mix(c,mix(c*.35+vec3(.3,.5,.68)*a,vec3(.92,.97,1.)*a,max(f,.75*(1.-smoothstep(1.03,1.13,o)))),h*.9);'+
         'c=mix(c,u_c*(.9+.14*d.y)*a,m*max(1.-smoothstep(y-.08,y+.04,d.y),smoothstep(.35,.7,u_l)));'+
         'return mix(c,vec3(.1,.055,.04)*a,m*(1.-smoothstep(.09,.24,abs(d.y-y)))*(1.-smoothstep(.55,.95,d.x*d.x)*step(0.,u_l)));}'+
+        // Éclairage. u_L direction du soleil ou de la lune, u_S sa couleur, u_A lumière du ciel, u_G renvoyée par le sol, u_R contre-jour.
+        // u_Z : mouillé, neige, éclair
+        'vec3 light(vec3 c,float a,vec2 p){if(u_k.y==0.||a<=0.)return c;vec3 n=texture2D(u_q,p/u_s).xyz;n.xy=n.xy*2.-1.;n.x*=u_k.y;n.y+=.004;n.z=sqrt(max(.04,1.-dot(n.xy,n.xy)));'+
+        'n=vec3(n.x+n.z*v_a.z,n.y,n.z-n.x*v_a.z);n.xy=vec2(n.x*v_a.x-n.y*v_a.y,n.x*v_a.y+n.y*v_a.x);n.x*=u_L.w;n=normalize(n);'+
+        'float l=dot(c,vec3(.3,.59,.11))/a,d=max(0.,(dot(n,u_L.xyz)+.22)/1.22),up=-n.y;'+
+        'float w=u_Z.x*(.55+.45*smoothstep(-.6,.5,up));c*=1.-.3*w;'+
+        'float sn=u_Z.y*smoothstep(.34,.62,up+.16*sin(p.x*.31+sin(p.y*.23)*2.)*sin(p.y*.27)-.1*(1.-u_Z.y));c=mix(c,vec3(.93,.96,1.)*a,sn);'+
+        'float g=max(.1+.55*(1.-smoothstep(.04,.24,l)),w*.85)*(1.-sn);'+
+        'vec3 e=mix(u_G,u_A,.5+.5*up)+u_S*d;'+
+        'vec3 o=c*e;float k=max(0.,dot(n,normalize(u_L.xyz+vec3(0.,0.,1.))));o+=(u_S*pow(k,14.+46.*g)*g*(.45+.75*w))*a;'+
+        'float f=pow(1.-n.z,2.2);o+=u_R*f*max(0.,.35+.65*dot(n.xy,normalize(vec2(u_L.x*1.4,-.8))))*(c*.75+.22*a);'+
+        'o+=c*u_Z.z*(.6+.6*max(0.,up))+vec3(.5,.6,.8)*a*u_Z.z*f*.5;return min(o,vec3(a));}'+
         'void main(){vec2 p=v_p;bool F=u_m>.003&&abs(p.x-u_x.x-u_x.y*.5)<u_x.y*1.5&&abs(p.y-u_e0.y)<u_x.y*1.25;if(F){p=jaw(p);p.y+=brow(p,u_w0,1.)+brow(p,u_w1,-1.)-gaze(p,u_e0)-gaze(p,u_e1);}'+
         'vec4 c=texture2D(u_t,p/u_s,-.7);if(F||(u_m<=.003&&u_l>-.97)){c.rgb=lid(c.rgb,c.a,u_e0,1.);c.rgb=lid(c.rgb,c.a,u_e1,-1.);}'+
-        'c.rgb=mix(c.rgb,vec3(.2,.07,.02)*c.a,ink*.85);c.rgb=mix(c.rgb,(c.rgb*.86+dot(c.rgb,vec3(.3,.55,.15))*vec3(.05,.06,.09)),u_m);gl_FragColor=c;}';
+        'c.rgb=mix(c.rgb,vec3(.2,.07,.02)*c.a,ink*.85);c.rgb=mix(c.rgb,(c.rgb*.86+dot(c.rgb,vec3(.3,.55,.15))*vec3(.05,.06,.09)),u_m);'+
+        'if(u_k.x>.5){gl_FragColor=vec4(0.,0.,0.,c.a*(1.-smoothstep(.25,1.,(u_k.z-v_p.y)*u_k.w)));return;}gl_FragColor=vec4(light(c.rgb,c.a,p),c.a);}';
 
     var cv=null,gl=null,U={},A={},dead=false,DPR=1;
     function initGL(){
@@ -567,29 +610,41 @@ var Puppet=(function(){
         return !!gl;
     }
     // Contexte perdu (fréquent au retour d'arrière-plan sur mobile) : on repasse sur l'image simple
-    function dropGL(){dead=true;for(var k in rigs)rigs[k].tex=rigs[k].mesh=null;}
+    function dropGL(){dead=true;for(var k in rigs)rigs[k].tex=rigs[k].bump=rigs[k].mesh=null;}
     function setupGL(){
         function sh(t,s){var h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);return h;}
         var p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);
         if(!gl.getProgramParameter(p,gl.LINK_STATUS))return false;
         gl.useProgram(p);
-        ['u_b','u_r','u_f','u_v','u_s','u_e0','u_e1','u_l','u_c','u_m','u_j','u_x','u_w0','u_w1','u_n'].forEach(function(n){U[n]=gl.getUniformLocation(p,n);});
+        ['u_y','u_o','u_q','u_k','u_L','u_S','u_A','u_G','u_R','u_Z','u_b','u_r','u_f','u_v','u_s','u_e0','u_e1','u_l','u_c','u_m','u_j','u_x','u_w0','u_w1','u_n'].forEach(function(n){U[n]=gl.getUniformLocation(p,n);});
         ['a_p','a_i','a_w','a_x'].forEach(function(n){A[n]=gl.getAttribLocation(p,n);gl.enableVertexAttribArray(A[n]);});
+        gl.uniform1i(U.u_t=gl.getUniformLocation(p,'u_t'),0);gl.uniform1i(U.u_q,1);
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
         return true;
+    }
+    // Copie en puissance de 2 : nécessaire aux mipmaps, donc à un dessin net en petite taille
+    function texture(r,img,w,h,pre){
+        var c=document.createElement('canvas');c.width=w;c.height=h;
+        var x=c.getContext('2d');x.imageSmoothingQuality='high';if(r.left){x.translate(w,0);x.scale(-1,1);}x.drawImage(img,0,0,w,h);
+        var t=gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,pre);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.generateMipmap(gl.TEXTURE_2D);return t;
     }
     function upload(r){
         if(r.tex)return true;
         try{
-            // Copie en puissance de 2 : nécessaire aux mipmaps, donc à un dessin net en petite taille
-            var c=document.createElement('canvas');c.width=512;c.height=r.w/r.h>.85?512:1024;
-            var x=c.getContext('2d');x.imageSmoothingQuality='high';if(r.left){x.translate(c.width,0);x.scale(-1,1);}x.drawImage(r.img,0,0,c.width,c.height);
-            var t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
-            gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-            gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
-            gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-            gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-            gl.generateMipmap(gl.TEXTURE_2D);
+            r.tex=null;var t=texture(r,r.img,512,r.w/r.h>.85?512:1024,true);
+            r.bump=null;r.deep=null;
+            if(r.rel){
+                r.bump=texture(r,r.rel,256,r.w/r.h>.85?256:512,false);
+                var dw=128,dh=Math.round(128*r.h/r.w),dc=document.createElement('canvas'),dx=dc.getContext('2d'),px,q;dc.width=dw;dc.height=dh;
+                if(r.left){dx.translate(dw,0);dx.scale(-1,1);}dx.drawImage(r.rel,0,0,dw,dh);
+                px=dx.getImageData(0,0,dw,dh).data;r.deep={w:dw,h:dh,v:new Uint8Array(dw*dh)};
+                for(q=0;q<dw*dh;q++)r.deep.v[q]=px[q*4+2];
+            }
             var m=buildMesh(r),vb=gl.createBuffer(),ib=gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,m.v,gl.STATIC_DRAW);
             gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.i,gl.STATIC_DRAW);
@@ -597,18 +652,28 @@ var Puppet=(function(){
         }catch(e){dead=true;return false;} // ex. page ouverte en file:// : l'image ne peut pas être lue
     }
     var jaw=new Float32Array(24);
-    function drawGL(a){
-        var r=a.rig,p=a.pose,m=r.mesh,V=a.cell,u=r.u,up=V===r.view?p.jump*u:0;
-        gl.bindTexture(gl.TEXTURE_2D,r.tex);
+    // Lumière du moment. Le jeu remplace Puppet.light par celle du ciel ; STUDIO sert hors du décor (écrans, menus).
+    var STUDIO={dir:[-.42,-.62,.66],sun:[.6,.58,.54],sky:[.62,.64,.68],ground:[.5,.47,.43],rim:[.5,.55,.65],wet:0,snow:0,flash:0,wind:0,shade:[0,.2,.3]},light=STUDIO;
+    // flat : silhouette noire et floue, pour l'ombre portée
+    function drawGL(a,flat){
+        var r=a.rig,p=a.pose,m=r.mesh,V=a.cell,u=r.u,up=V===r.view?p.jump*u:0,l=a.indoor?STUDIO:light;
+        gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,r.bump||r.tex);
+        gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,r.tex);
         gl.bindBuffer(gl.ARRAY_BUFFER,m.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);
-        gl.vertexAttribPointer(A.a_p,2,gl.FLOAT,false,48,0);gl.vertexAttribPointer(A.a_i,4,gl.FLOAT,false,48,8);
-        gl.vertexAttribPointer(A.a_w,4,gl.FLOAT,false,48,24);gl.vertexAttribPointer(A.a_x,2,gl.FLOAT,false,48,40);
-        solve(r,p);trackTears(a);gl.uniform3fv(U.u_b,B);
-        var f=turnW(a.face),hw=(V[2]-V[0])/2,hh=(V[3]-V[1])/2;
+        gl.vertexAttribPointer(A.a_p,2,gl.FLOAT,false,56,0);gl.vertexAttribPointer(A.a_i,4,gl.FLOAT,false,56,8);
+        gl.vertexAttribPointer(A.a_w,4,gl.FLOAT,false,56,24);gl.vertexAttribPointer(A.a_x,4,gl.FLOAT,false,56,40);
+        solve(r,p);if(!flat)trackTears(a);gl.uniform3fv(U.u_b,B);
+        var f=turnW(a.face),hw=(V[2]-V[0])/2,hh=(V[3]-V[1])/2,gust=l.wind||0;
         gl.uniform4f(U.u_r,f/hw,-1/hh,(r.w/2-V[0]-hw-f*r.w/2)/hw,(V[1]+hh+up)/hh);
-        gl.uniform2f(U.u_f,p.fx*u,p.fy*u);
-        gl.uniform3f(U.u_v,r.kind==='ghost'?15:2.6*u,a.wave,r.kind==='ghost'?.02:.03);
+        gl.uniform2f(U.u_f,p.fx*u*.55,p.fy*u*.55);
+        gl.uniform3f(U.u_y,p.yb,p.yh,p.ph);gl.uniform2f(U.u_o,r.px,r.neck?r.neck[0]:r.px);
+        gl.uniform4f(U.u_v,r.kind==='ghost'?15:(2.6+3.4*Math.abs(gust))*u,a.wave,r.kind==='ghost'?.02:.03,gust*1.6*(a.face<0?-1:1));
         gl.uniform2f(U.u_s,r.w,r.h);
+        gl.uniform4f(U.u_k,flat?1:0,r.bump?(r.left?-1:1):0,r.gy,1/((r.box[3]-r.box[1])*1.02));
+        if(!flat&&r.bump){
+            gl.uniform4f(U.u_L,l.dir[0],l.dir[1],l.dir[2],a.face<0?-1:1);gl.uniform3fv(U.u_S,l.sun);gl.uniform3fv(U.u_A,l.sky);gl.uniform3fv(U.u_G,l.ground);gl.uniform3fv(U.u_R,l.rim);
+            gl.uniform3f(U.u_Z,a.indoor?0:Math.max(l.wet,a.wet3d||0),l.snow*(a.frost===undefined?1:a.frost),l.flash);
+        }
         var e=r.eyes,z=[-999,-999,1,1],e0=e[0]||z,e1=e[1]||z;
         gl.uniform4f(U.u_e0,e0[0],e0[1],e0[2],e0[3]);gl.uniform4f(U.u_e1,e1[0],e1[1],e1[2],e1[3]);
         gl.uniform1f(U.u_l,p.lid);gl.uniform3f(U.u_c,r.lid[0]/255,r.lid[1]/255,r.lid[2]/255);
@@ -712,7 +777,7 @@ var Puppet=(function(){
     }
 
     var blob=null;
-    function shadow(ctx,a,x,y,k){
+    function shadow(ctx,a,x,y,k,from,it){
         var r=a.rig;if(!r.legs.length)return;
         var s=1-clamp(a.pose.jump/170,0,.6),w=(r.box[2]-r.box[0])*.33*k*s,f=turnW(a.face);
         var mid=0;for(var i=0;i<r.legs.length;i++)mid+=(r.legs[i].a[0]+14)/r.legs.length;
@@ -722,7 +787,16 @@ var Puppet=(function(){
             var g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(8,20,6,.5)');g.addColorStop(.55,'rgba(8,20,6,.34)');g.addColorStop(1,'rgba(8,20,6,0)');
             c.fillStyle=g;c.fillRect(0,0,128,128);
         }
-        ctx.save();ctx.globalAlpha=s;
+        // Silhouette couchée au sol à l'opposé du soleil : longue le soir, courte à midi, absente sous les nuages
+        var l=a.indoor?STUDIO:light;
+        if(from&&it.sw&&l.shade[2]>.02){
+            var V=a.cell,h=V===r.view?0:a.pose.jump*r.u*k;
+            ctx.save();ctx.globalAlpha=l.shade[2]*(1-clamp(a.pose.jump/260,0,.7));
+            ctx.transform(1,0,-l.shade[0],-l.shade[1],x+h*l.shade[0],y-3*r.u*k+h*l.shade[1]);
+            ctx.drawImage(from,it.sx,it.sy,it.sw,it.sh,(V[0]-r.w/2)*k,(V[1]-r.gy)*k,(V[2]-V[0])*k,(V[3]-V[1])*k);
+            ctx.restore();
+        }
+        ctx.save();ctx.globalAlpha=s*(from?.62:1);
         ctx.drawImage(blob,x+(mid-r.w/2)*k*f-w*1.35,y-16*r.u*k-w*.33,w*2.7,w*.66);
         ctx.restore();
     }
@@ -746,13 +820,15 @@ var Puppet=(function(){
     }
     // Range les dessins par étagères, du plus haut au plus bas, dans une surface à peu près carrée
     function pack(batch,area){
-        var W=0,H=0,x=0,y=0,row=0,i,it,o=batch.slice().sort(function(a,b){return b.gh-a.gh;});
-        for(i=0;i<o.length;i++)W=Math.max(W,o[i].gw);
+        var W=0,H=0,x=0,y=0,row=0,i,it,o=[];
+        for(i=0;i<batch.length;i++){it=batch[i];o.push(it);W=Math.max(W,it.gw);if(it.sw)o.push(it.cast={gw:it.sw,gh:it.sh});}
+        o.sort(function(a,b){return b.gh-a.gh;});
         W=Math.max(W,Math.ceil(Math.sqrt(area)*1.1/64)*64);
         for(i=0;i<o.length;i++){
             it=o[i];if(x+it.gw>W){x=0;y+=row;row=0;}
-            it.gx=x;it.gy=y;x+=it.gw;row=Math.max(row,it.gh);H=Math.max(H,y+it.gh);
+            it.gx=x;it.gy=y;x+=it.gw+2;row=Math.max(row,it.gh);H=Math.max(H,y+it.gh);
         }
+        for(i=0;i<batch.length;i++){it=batch[i];if(it.sw){it.sx=it.cast.gx;it.sy=it.cast.gy;}}
         fit(W,H);
     }
     function paint(list){
@@ -762,11 +838,11 @@ var Puppet=(function(){
             if(!batch.length)return;
             pack(batch,area);
             gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT);
-            for(i=0;i<batch.length;i++){it=batch[i];gl.viewport(it.gx,cv.height-it.gy-it.gh,it.gw,it.gh);drawGL(it.a);}
-            var from=snapshot(batch.length);
+            for(i=0;i<batch.length;i++){it=batch[i];gl.viewport(it.gx,cv.height-it.gy-it.gh,it.gw,it.gh);drawGL(it.a);if(it.sw){gl.viewport(it.sx,cv.height-it.sy-it.sh,it.sw,it.sh);drawGL(it.a,true);}}
+            var from=snapshot(batch.length+1);
             for(i=0;i<batch.length;i++){ // dans l'ordre reçu : les plus proches par-dessus
                 it=batch[i];r=it.a.rig;V=it.a.cell;
-                shadow(it.ctx,it.a,it.x,it.y,it.k);
+                shadow(it.ctx,it.a,it.x,it.y,it.k,from,it);
                 it.ctx.drawImage(from,it.gx,it.gy,it.gw,it.gh,it.x+(V[0]-r.w/2)*it.k,it.y+(V[1]-r.gy-(V===r.view?0:it.a.pose.jump*r.u))*it.k,(V[2]-V[0])*it.k,(V[3]-V[1])*it.k);
                 drawTears(it);
             }
@@ -776,6 +852,7 @@ var Puppet=(function(){
             it=list[n];r=it.a.rig;if(!r||!r.ready)continue;
             if(use&&upload(r)){
                 V=it.a.cell=cell(it.a);var s=(it.res||it.k)*(list.length>3?fine:1);it.gw=Math.ceil((V[2]-V[0])*s);it.gh=Math.ceil((V[3]-V[1])*s);
+                var c3=r.legs.length&&(it.a.indoor?STUDIO:light).shade[2]>.02?Math.min(1,90/it.gh):0;it.sw=c3?Math.ceil(it.gw*c3):0;it.sh=Math.ceil(it.gh*c3);
                 if(area&&area+it.gw*it.gh>2e6)flush();
                 area+=it.gw*it.gh;batch.push(it);
             }else{ // sans WebGL : l'image entière, mais avec le même balancement
@@ -794,9 +871,9 @@ var Puppet=(function(){
     var live=[],guests=[],focus=null,running=false,last=0,frame=0;
     function measure(a){
         var im=a.img,r=a.rig,W=im.offsetWidth,H=im.offsetHeight;
-        a.dirty=false;a.shown=W>0&&H>0;if(!a.shown||!r)return;
-        var k=a.k=Math.min(W/r.w,H/r.h),V=r.view,d=DPR,c=a.canvas; // même cadrage que object-fit:contain
-        a.res=k*d;a.lay=r;
+        a.dirty=false;a.shown=W>0&&H>0;a.indoor=!(im.closest&&im.closest('#scene,#farm-scene'));if(!a.shown||!r)return;
+        var k=a.k=Math.min(W/r.w,H/r.h),V=r.frame,d=DPR,c=a.canvas; // même cadrage que object-fit:contain
+        a.res=k*d;a.lay=r;a.boxH=H;
         var cw=Math.ceil((V[2]-V[0])*k),ch=Math.ceil((V[3]-V[1])*k);
         if(c.width!==Math.ceil(cw*d)||c.height!==Math.ceil(ch*d)){c.width=Math.ceil(cw*d);c.height=Math.ceil(ch*d);}
         c.style.width=cw+'px';c.style.height=ch+'px';
@@ -824,7 +901,7 @@ var Puppet=(function(){
         }
         var todo=[];
         for(i=0;i<list.length;i++){
-            a=list[i];var c=a.canvas,r=a.rig,V=r.view;
+            a=list[i];var c=a.canvas,r=a.rig,V=r.frame;
             a.cx.clearRect(0,0,c.width,c.height);
             todo.push({a:a,ctx:a.cx,k:a.res,x:(r.w/2-V[0])*a.res,y:(r.gy-V[1])*a.res});
         }
@@ -847,6 +924,8 @@ var Puppet=(function(){
     return {
         Actor:Actor,
         paint:paint,
+        // Lumière du décor (voir STUDIO), fournie à chaque image par le ciel
+        setLight:function(l){light=l||STUDIO;},
         // N'animer que ce qui est dans el (un écran qui recouvre la scène), jusqu'à ce qu'il soit masqué
         focus:function(el){focus=el;},
         // fn(dt) est appelée à chaque image et renvoie la liste à dessiner, ou null pour s'arrêter

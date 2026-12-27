@@ -617,7 +617,17 @@ var Features = {
         if(typeof Weather==='undefined')return '';
         var raining=Weather._isRaining?Weather._isRaining():false;
         var bri=Weather.getBri?Weather.getBri():1;
+        var sky=(typeof World!=='undefined'&&World.on)?Weather.now:null;
+        if(sky&&sky.storm>.4)return I18n.t('w_storm');
         if(raining)return I18n.t('w_rain');
+        if(sky){
+            if(sky.snow>.3)return I18n.t('w_snow');
+            if(sky.aurora>.4)return I18n.t('w_aurora');
+            if(sky.rainbow>.4)return I18n.t('w_rainbow');
+            if(sky.fog>.55)return I18n.t('w_fog');
+            if(sky.wind>.72)return I18n.t('w_wind');
+            if(bri>0.8&&sky.cover>.62)return I18n.t('w_mild');
+        }
         if(bri>0.8)return I18n.t('w_sun');
         if(bri<0.3)return I18n.t('w_night');
         return I18n.t('w_mild');

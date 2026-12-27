@@ -1,3 +1,13 @@
+// ═══════════════════════════════════════════════════════════
+// WEATHER — l'heure du jeu, le climat et la lumière.
+//
+// Chaque jour de jeu a son temps (ciel, vent, brume, orage, neige), tiré au sort mais identique
+// tant que dure la journée ; les saisons suivent le vrai calendrier. Weather.now contient les valeurs
+// du moment, qui glissent en douceur vers celles du plan. js/world.js les dessine, js/ambiance.js
+// y ajoute ce qui tombe et ce qui vole, js/puppet.js éclaire les personnages avec la même lumière.
+// Les averses de 3 h et 15 h restent celles du jeu : elles comptent pour les jauges.
+// Pour essayer un temps donné : Weather.force={snow:1,wind:.6}
+// ═══════════════════════════════════════════════════════════
 var Weather={
     HOUR_MS:120000, startTime:null, startHour:6,
     canvas:null, ctx:null, clouds:[], raindrops:[],
@@ -11,13 +21,23 @@ var Weather={
         this.startHour=(typeof App!=='undefined'&&App.pet&&App.pet.startRealHour!==undefined)
             ?App.pet.startRealHour:new Date().getHours();
 
+        this._day0=Math.floor(Date.now()/864e5);this._settle=true;
+        this.updateBuilding();this.updateClock();
+        if(!this._clockIv)this._clockIv=setInterval(function(){self.updateBuilding();self.updateClock();self._checkRocketLaunch();},2000);
+        if(typeof World==='undefined'||!World.start())this.plain();
+    },
+
+    // ═══ Sans WebGL (ou s'il s'arrête en route) : ciel, soleil et nuages en HTML, pluie sur un canvas ═══
+    plain:function(){
+        if(this._plain)return;this._plain=true;
+        var self=this;
         // Get HTML celestial elements
         this._sunEl=document.getElementById('cel-sun');
         this._moonEl=document.getElementById('cel-moon');
         this._initClouds();
 
         // Apply sky immediately
-        this._applySky();this.updateBuilding();this.updateClock();
+        this._applySky();
 
         // Canvas for rain only
         var tries=0;
@@ -37,8 +57,8 @@ var Weather={
 
         // Update celestial positions every 2s + sky refresh
         setInterval(function(){
+            if(typeof World!=='undefined'&&World.on)return;
             self._applySky();self._moveCelestial();
-            self.updateBuilding();self.updateClock();self._checkRocketLaunch();
         },2000);
         setTimeout(function(){self._moveCelestial();},200);
     },
@@ -47,19 +67,118 @@ var Weather={
     // Jour de jeu cumulé (1 jour = 24 heures de jeu). Sert au cycle de l'enclos.
     gameDay:function(){if(!this.startTime)return 0;return Math.floor((this.startHour+(Date.now()-this.startTime)/this.HOUR_MS)/24);},
     jumpHours:function(h){
-        this.startHour=(this.startHour+h)%24;
+        this.startHour=(this.startHour+h)%24;this._settle=true;
         this._applySky();this._moveCelestial();this.updateBuilding();this.updateClock();
     },
     setHour:function(targetHour){
         // Set clock to exact game hour (accounts for elapsed time)
         var elapsedHours=(Date.now()-this.startTime)/this.HOUR_MS;
-        this.startHour=((targetHour-elapsedHours)%24+24)%24;
+        this.startHour=((targetHour-elapsedHours)%24+24)%24;this._settle=true;
         this._applySky();this._moveCelestial();this.updateBuilding();this.updateClock();
     },
+    // ═══ CLIMAT ═══
+    now:{cover:.3,rain:0,snow:0,wind:.2,fog:0,storm:0,rainbow:0,aurora:0,wet:0,snowed:0,flash:0,gust:.2,blow:0,season:'ete'},
+    force:null,
+    _rnd:function(a,b){var x=Math.sin(a*127.1+b*311.7+41.3)*43758.5453;return x-Math.floor(x);},
+    // Va-et-vient lent entre 0 et 1, propre à la journée
+    _drift:function(h,k,day){var i=Math.floor(h),f=h-i,a=this._rnd(day*24+i,k),b=this._rnd(day*24+i+1,k);f=f*f*(3-2*f);return a+(b-a)*f;},
+    season:function(){var m=new Date().getMonth();return m===11||m<2?'hiver':(m<5?'printemps':(m<8?'ete':'automne'));},
+    // Caractère de la journée
+    dayKind:function(){
+        var d=this._day0+this.gameDay(),r=this._rnd(d,3),s=this.season(),w=this._rnd(d,5);
+        return {d:d,season:s,snow:r<(s==='hiver'?.5:0),storm:r>(s==='ete'?.6:.78),windy:w<(s==='automne'?.45:.25),misty:this._rnd(d,7)<.55};
+    },
+    _bump:function(h,a,b,soft){var x=Math.min((h-a)/soft,(b-h)/soft);x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);},
+    // Le temps qu'il doit faire à cette heure
+    plan:function(){
+        var h=this.getHour(),k=this.dayKind(),t={},B=this._bump,wet=Math.max(B(h,2.4,4.7,.7),B(h,14.4,16.7,.7)),fall=Math.max(B(h,3,4,.35),B(h,15,16,.35));
+        t.cover=Math.max(.16+.42*this._drift(h,11,k.d),wet);
+        t.wind=.12+.4*this._drift(h*1.7,13,k.d)+(k.windy?.32:0)+.25*wet;
+        t.rain=k.snow?0:fall;t.storm=k.storm&&!k.snow?B(h,3,4,.2)+B(h,15,16,.2):0;
+        t.snow=k.snow?Math.max(B(h,1.5,5.5,1),B(h,13.5,18,1),.75*B(this._drift(h*1.3,17,k.d),.6,1.4,.15)):0;
+        if(t.snow)t.cover=Math.max(t.cover,.35+.55*t.snow);
+        t.fog=(k.misty?.85:.2)*B(h,4.6,9,1.2)+.25*wet+.2*t.snow;
+        t.rainbow=k.snow?0:B(h,16,18.2,.4);
+        t.aurora=k.snow&&(h>21||h<3)?B((h+3)%24,0,6,1):0;
+        t.ground=k.snow?1:0;
+        if(this._forcedRain){t.rain=1.4;t.snow=0;t.cover=1;t.wind=1.25;t.storm=1;t.fog=.3;t.rainbow=0;}
+        if(this.force)for(var q in this.force)t[q]=this.force[q];
+        return t;
+    },
+    // Fait avancer le climat ; dt en secondes
+    tick:function(dt){
+        var n=this.now,t=this.plan(),q=['cover','rain','snow','wind','fog','storm','rainbow','aurora'],i,e=this._settle?1:1-Math.exp(-dt*(this._forcedRain?1.6:.55));
+        for(i=0;i<q.length;i++)n[q[i]]+=(t[q[i]]-n[q[i]])*e;
+        n.season=this.season();
+        // le sol se mouille vite et sèche lentement ; la neige s'accumule puis fond
+        var wet=Math.min(1,n.rain*1.6);n.wet+=(wet-n.wet)*(this._settle?1:1-Math.exp(-dt*(wet>n.wet?.35:.035)));
+        var white=Math.min(1,t.ground?.62+.38*n.snow:n.snow);n.snowed+=(white-n.snowed)*(this._settle?1:1-Math.exp(-dt*(white>n.snowed?.09:.05)));
+        // rafales
+        this._t=(this._t||0)+dt;var T=this._t,g=.55+.3*Math.sin(T*.61)+.25*Math.sin(T*1.37+1)+.12*Math.sin(T*3.1);
+        n.gust=n.wind*Math.max(.15,g);n.blow+=dt*(.012+.075*n.gust);
+        // éclairs : deux ou trois battements, puis le noir
+        n.flash*=Math.exp(-dt*9);
+        if(n.storm>.4){
+            this._bolt=(this._bolt===undefined?2:this._bolt)-dt;
+            if(this._bolt<=0){this._bolt=(this._forcedRain?1.6:3.5)+Math.random()*(this._forcedRain?3:7);this._beats=2+Math.floor(Math.random()*2);this._beat=0;n.boltX=.12+.76*Math.random();if(typeof Ambiance!=='undefined')Ambiance.bolt(n.boltX);if(typeof Renderer!=='undefined'&&Renderer.thunder)Renderer.thunder();}
+            if(this._beats>0){this._beat-=dt;if(this._beat<=0){n.flash=.6+Math.random()*.5;this._beats--;this._beat=.07+Math.random()*.12;}}
+        }
+        this._settle=false;
+        this._shine();
+    },
+
+    // ═══ LUMIÈRE — couleurs par heure : ciel (haut, milieu, horizon), teinte du paysage, soleil, ambiance, sol, contre-jour ═══
+    HUES:[
+        [0,[7,11,34],[17,29,70],[42,62,112],[.30,.38,.66],[.30,.38,.60],[.27,.33,.52],[.16,.20,.30],[.42,.56,.95]],
+        [4.4,[8,13,38],[20,32,76],[46,66,118],[.31,.39,.66],[.30,.38,.60],[.28,.34,.53],[.17,.21,.31],[.42,.56,.95]],
+        [5.5,[26,36,90],[92,82,138],[232,146,126],[.62,.56,.72],[.42,.36,.42],[.44,.42,.56],[.30,.28,.34],[.95,.62,.60]],
+        [6.6,[58,98,180],[158,168,206],[255,200,146],[.98,.84,.76],[.80,.56,.38],[.56,.56,.64],[.44,.40,.34],[1.1,.76,.5]],
+        [8.2,[44,124,216],[118,188,242],[214,236,246],[1,.98,.93],[.70,.64,.54],[.64,.67,.72],[.50,.51,.42],[.6,.6,.5]],
+        [12,[28,112,216],[92,178,244],[196,232,250],[1,1,1],[.66,.64,.58],[.68,.71,.76],[.53,.55,.44],[.52,.56,.52]],
+        [16.2,[38,114,210],[116,180,234],[226,232,226],[1.02,.99,.92],[.72,.64,.50],[.64,.66,.70],[.52,.51,.40],[.7,.62,.44]],
+        [18.2,[60,98,184],[190,164,178],[255,204,122],[1.06,.9,.7],[.94,.62,.34],[.56,.52,.56],[.48,.40,.30],[1.2,.76,.38]],
+        [19.4,[46,46,116],[176,86,118],[255,136,72],[.94,.66,.58],[.96,.50,.24],[.46,.40,.50],[.38,.29,.27],[1.3,.62,.3]],
+        [20.4,[20,24,74],[72,56,116],[196,98,102],[.54,.47,.66],[.44,.34,.42],[.36,.34,.50],[.25,.22,.30],[.8,.5,.6]],
+        [21.4,[8,13,40],[20,32,78],[48,64,118],[.32,.39,.66],[.31,.38,.60],[.28,.34,.53],[.17,.21,.31],[.42,.56,.95]],
+        [24,[7,11,34],[17,29,70],[42,62,112],[.30,.38,.66],[.30,.38,.60],[.27,.33,.52],[.16,.20,.30],[.42,.56,.95]]
+    ],
+    light:{},
+    _hues:function(h){
+        var H=this.HUES,i=1;while(i<H.length-1&&H[i][0]<h)i++;
+        var a=H[i-1],b=H[i],f=Math.max(0,Math.min(1,(h-a[0])/(b[0]-a[0]))),out=[],j,c;f=f*f*(3-2*f);
+        for(j=1;j<9;j++){out[j]=[];for(c=0;c<3;c++)out[j][c]=(a[j][c]+(b[j][c]-a[j][c])*f)/(j<4?255:1);}
+        return out;
+    },
+    // Lumière complète du moment, soleil et lune compris (x : -1 à gauche, 1 à droite ; up : 0 à l'horizon, 1 au plus haut)
+    _shine:function(){
+        var h=this.getHour(),n=this.now,c=this._hues(h),L=this.light,gray=Math.min(1,Math.max(0,(n.cover-.45)/.55)),dim=1-.3*gray-.16*Math.min(1,n.rain),i;
+        function mix(a,b,f){return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];}
+        function sc(a,f){return [a[0]*f,a[1]*f,a[2]*f];}
+        function lum(a){return a[0]*.3+a[1]*.59+a[2]*.11;}
+        // sous les nuages, tout se rapproche d'un gris bleuté
+        function dull(a,f,t){var l=lum(a);return mix(a,[l*t[0],l*t[1],l*t[2]],f);}
+        L.zenith=sc(dull(c[1],gray*.85,[.92,1,1.14]),1-.18*gray);L.middle=sc(dull(c[2],gray*.85,[.94,1,1.09]),1-.2*gray);L.horizon=sc(dull(c[3],gray*.7,[.97,1,1.05]),1-.16*gray);
+        L.land=sc(dull(c[4],gray*.45,[.93,1,1.08]),dim);
+        var day=h>=6&&h<20,p=day?(h-6)/14:((h-20+24)%24)/10,up=Math.sin(p*Math.PI),x=p*2-1;
+        L.day=day;L.p=p;L.x=x;L.up=up;L.seen=Math.min(1,up*7);
+        L.night=h>=20.2||h<5.2?1:(h>=19?(h-19)/1.2:(h<6.4?1-(h-5.2)/1.2:0));
+        var direct=(1-.72*gray)*(.35+.65*Math.min(1,up*4)),d=[x*.8,-(.3+.5*up),.6],q=Math.sqrt(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]);
+        L.dir=[d[0]/q,d[1]/q,d[2]/q];
+        var lift=1.1+.12*L.night; // les personnages ressortent un peu du décor, surtout la nuit
+        L.sun=sc(mix(c[5],sc([.95,1,1.08],lum(c[5])),gray*.6),direct*lift);
+        L.sky=sc(dull(c[6],gray*.6,[.95,1,1.08]),(1+.08*gray)*lift);L.ground=mix(sc(c[7],1-.1*gray),sc(L.sky,.92),n.snowed*.8);L.rim=sc(c[8],1-.45*gray);
+        // au crépuscule, le ciel éclaire encore un peu quand ni le soleil ni la lune ne sont là
+        L.wet=Math.min(1,n.rain*1.8);L.snow=Math.min(1,Math.max(0,n.snow*1.15));L.flash=n.flash;L.wind=n.gust;
+        L.shade=[-x*(.35+.95*(1-up)),.2+.12*up,(day?.36:.2)*(1-.88*gray)*Math.min(1,up*5)];
+        L.sunC=c[5];L.rimC=c[8];L.gray=gray;L.phase=Math.PI*(.12+.72*this._rnd(this._day0+this.gameDay(),23)); // phase de la lune, propre à la nuit
+        if(typeof Puppet!=='undefined'&&Puppet.setLight)Puppet.setLight(L);
+    },
+
     getBri:function(){var h=this.getHour();if(h>=8&&h<18)return 1;if(h>=22||h<4)return 0;if(h>=4&&h<8)return(h-4)/4;if(h>=18&&h<22)return 1-(h-18)/4;return .5;},
     getSkyBrightness:function(){return this.getBri();},
 
     _applySky:function(){
+        if(typeof World!=='undefined'&&World.on)return;
         var sky=document.getElementById('layer-sky');if(!sky)return;
         var c=this.getSkyColors();
         sky.style.background='linear-gradient(180deg,'+c.top+' 0%,'+c.bottom+' 100%)';
@@ -173,6 +292,7 @@ var Weather={
 
     launchRocket:function(){
         var scene=document.querySelector('.scene');if(!scene)return;
+        if(typeof World!=='undefined'&&World.on){Ambiance.rocket(document.querySelector('#layer-building img'));return;}
         var r=document.createElement('div');
         r.textContent='🚀';
         r.style.cssText='position:absolute;left:50%;bottom:35%;font-size:34px;z-index:8;pointer-events:none;transform:translateX(-50%) rotate(-45deg)';
@@ -192,7 +312,7 @@ var Weather={
         var gameHour=this.getHour();
         var gameMin=Math.floor((this.startHour*60+(Date.now()-this.startTime)/this.HOUR_MS*60));
         // Launch every 10 game-minutes
-        var slot=Math.floor(gameMin/10);
+        var slot=Math.floor(gameMin/(typeof World!=='undefined'&&World.on?30:10)); // le vrai décollage dure plus longtemps
         if(this._lastRocketSlot===undefined)this._lastRocketSlot=slot;
         if(slot>this._lastRocketSlot){this._lastRocketSlot=slot;this.launchRocket();}
     },
@@ -210,7 +330,8 @@ var Weather={
             else{el.style.filter='none';}
         }
         if(this.lastBuildingState!==src){this.lastBuildingState=src;
-            if(el)el.innerHTML='<img src="'+src+'">';}
+            if(el)el.innerHTML='<img src="'+src+'">';
+            if(typeof World!=='undefined')World.building(el&&el.firstChild,ho.bg);}
     },
     updateClock:function(){
         var h=this.getHour(),hh=Math.floor(h),mm=Math.floor((h-hh)*60);
@@ -230,12 +351,14 @@ var Weather={
     _forceRain:function(on){this._forcedRain=on;},
     _isRaining:function(){
         if(this._forcedRain)return true;
+        if(typeof World!=='undefined'&&World.on&&this.dayKind().snow)return false;
         var h=this.getHour();
         for(var j=0;j<this.SCHEDULE.rain.length;j++){
             if(h>=this.SCHEDULE.rain[j][0]&&h<this.SCHEDULE.rain[j][1])return true;
         }
         return false;
     },
+    isSnowing:function(){return typeof World!=='undefined'&&World.on&&this.now.snow>.3;},
     _suspend:function(){this._suspended=true;},
     _resume:function(){if(this._suspended){this._suspended=false;if(this.ctx&&!this._looping){this._looping=true;var s=this;requestAnimationFrame(function(){s._loop();});}}},
     _loop:function(){
@@ -246,6 +369,7 @@ var Weather={
         if(typeof App!=='undefined'&&App.paused){var s=this;requestAnimationFrame(function(){s._loop();});return;}
         var ctx=this.ctx,cw=this.canvas.width,ch=this.canvas.height,h=this.getHour();
         ctx.clearRect(0,0,cw,ch);
+        if(typeof World!=='undefined'&&World.on){var w=this;setTimeout(function(){w._loop();},500);return;}
         var inten=0;
         for(var j=0;j<this.SCHEDULE.rain.length;j++){
             var rs=this.SCHEDULE.rain[j][0],re=this.SCHEDULE.rain[j][1];
