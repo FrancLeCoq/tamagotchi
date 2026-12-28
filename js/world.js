@@ -64,7 +64,7 @@ var World=(function(){
       'if(X.w>.005){vec2 a=(p-vec2(R.x*(S.x>R.x*.5?.1:.9),B.w+R.x*.16))/R.x;float q=length(a),h=(q-.66)/.085;',
         'float b=ss(0.,.22,h)*ss(1.,.8,h),o=1.-h;vec3 k=clamp(abs(fract(o*.8+vec3(1.,.667,.333))*6.-3.)-1.,0.,1.);k=mix(vec3(lum(k)),k,.9)*1.05;c=mix(c,k*(.62+.5*lum(c)),b*X.w*.62*ss(-.03,.3,e));c+=.045*X.w*ss(.66,.5,q);}',
       // voiles d'altitude, puis nuages
-      'float z=1./(e+.32);float ci=texture2D(N,vec2((p.x/R.x-.5)*z*.16+W.y*.5,z*.62)).r*texture2D(N,vec2((p.x/R.x-.5)*z*.5+W.y*.6,z*1.6)).g;c=mix(c,mix(c,vec3(1.),.5)+SC*.05*V.z,ss(.26,.52,ci)*.5*(1.-Y.x*.8)*ss(0.,.3,e));',
+      'float z=1./(e+.32);float ci=texture2D(N,vec2((p.x/R.x-.5)*z*.16+W.y*.12,z*.62)).r*texture2D(N,vec2((p.x/R.x-.5)*z*.5+W.y*.36,z*1.6)).g;c=mix(c,mix(c,vec3(1.),.5)+SC*.05*V.z,ss(.26,.52,ci)*.5*(1.-Y.x*.8)*ss(0.,.3,e));',
       'vec4 k=clouds(p,e);c=mix(c,k.rgb,k.a);',
       'c+=vec3(.36,.42,.68)*X.z*(.12+.5*exp(-abs(p.x/R.x-V.y)*4.));',
       'return c;}',
@@ -79,7 +79,7 @@ var World=(function(){
     // ── Averse ou flocons au loin (ceux du premier plan sont dans js/ambiance.js) ──
     'float rain(vec2 p,float k,float v){vec2 q=p/R.x;q.x+=q.y*(.07+.16*W.z);q*=vec2(k,k*.085);float c=floor(q.x),h=hash(vec2(c,k));q.y-=T*v*(.8+.5*h)+h*17.;float y=fract(q.y),x=abs(fract(q.x)-.5);',
       'return ss(.12,.0,x)*ss(.0,.35,y)*ss(.42,.36,y)*step(.35,hash(vec2(c,floor(q.y))));}',
-    'float flakes(vec2 p,float k,float v){vec2 q=p/R.x*k;q.x+=sin(T*.5+q.y*.35)*.5-T*W.z*1.1;q.y-=T*v;vec2 j=floor(q),f=fract(q)-.5;float h=hash(j+k);f+=vec2(sin(T*1.3+h*30.),cos(T+h*50.))*.16+(vec2(hash(j+4.),hash(j+8.))-.5)*.5;return ss(.13,.03,length(f))*step(.4,h);}',
+    'float flakes(vec2 p,float k,float v){vec2 q=p/R.x*k;q.x+=sin(T*.5+q.y*.35)*.5-W.y*12.;q.y-=T*v;vec2 j=floor(q),f=fract(q)-.5;float h=hash(j+k);f+=vec2(sin(T*1.3+h*30.),cos(T+h*50.))*.16+(vec2(hash(j+4.),hash(j+8.))-.5)*.5;return ss(.13,.03,length(f))*step(.4,h);}',
 
     'void main(){',
       'vec2 p=vec2(gl_FragCoord.x,R.y-gl_FragCoord.y);float foot=B.x+B.y;',
@@ -89,10 +89,12 @@ var World=(function(){
       'if(l.a>.004){',
         'vec3 q=l.rgb/l.a;float y=lum(q),far=F>.5?560.:775.,z=ss(far,far+230.,i.y);',      // z : 0 au loin, 1 au premier plan
         'float grass=ss(.02,.16,q.g-q.b)*ss(.3,.46,y),dep=1./max(.05,(i.y-far+70.)/420.);vec2 g=vec2((i.x-466.)/420.*dep,dep*1.7);',
-        // le vent court dans l'herbe, l'ombre des nuages glisse sur les champs
+        // le vent court dans l'herbe, dans le même sens que les nuages (W.y : chemin déjà parcouru par le vent)
         'float open=ss(far+18.,far+110.,i.y)*(1.-ss(.05,.3,leaf(i,vec4(128.,770.,150.,140.),940.)*(1.-F)));',
-        'float ww=texture2D(N,g*vec2(.42,.5)+vec2(-T*.05*(.4+W.z)-W.y,0.)).g-.45;q*=1.+(.1+.34*W.z)*ww*grass*open;',
-        'float sh=ss(.6-.26*W.x,.78-.2*W.x,texture2D(N,g*.16+vec2(W.y*1.4,.2)).r);q*=1.-.3*sh*V.z*(1.-V.w)*open;',
+        'float ww=texture2D(N,g*vec2(1.5,2.2)+vec2(W.y*2.4,0.)).g-.45;q*=1.+(.08+.3*W.z)*ww*grass*open;',
+        // l'ombre de chaque nuage : la nappe du ciel, posée au sol de l'autre côté de l'horizon, donc à la même vitesse
+        'float sz=1./(max(0.,(p.y-B.w)/R.x)+.3),st=mix(.66,.31,W.x);vec2 su=vec2((p.x/R.x-.5)*sz*.74+W.y,log(sz)*2.1+W.y*.12);',
+        'float sh=ss(st-.05,st+.13,texture2D(N,su*.36,1.).r*.6+texture2D(N,su*.62+vec2(.3,T*.0012),1.).g*.4);q*=1.-.3*sh*V.z*(1.-V.w)*open;',
         // terre mouillée, puis neige : elle garde le relief du dessin et coiffe les feuillages
         'q=mix(q,q*q*1.05+q*.18,.5*X.x);',
         'if(X.y>.01){float up=1.-texture2D(L,(i+w-vec2(0.,7.))/vec2(933.,1400.)).a,uy=lum(texture2D(L,(i+w-vec2(0.,6.))/vec2(933.,1400.)).rgb),n1=texture2D(N,i*.006).g,n2=texture2D(N,i*.021).b;',
@@ -128,7 +130,7 @@ var World=(function(){
       'if(S.w>.01&&V.w<.9){float a=atan(s.x,s.y);float ray=texture2D(N,vec2(a*.42,T*.006)).r*texture2D(N,vec2(a*1.15+.3,-T*.009)).g;c+=SC*ss(.16,.5,ray)*exp(-r*1.5)*ss(.03,.2,r)*S.w*(1.-V.w)*(.36-.24*ss(.3,1.1,(B.w-S.y)/R.x));}',
       'if(Y.z>.01){float k=rain(p,46.,2.3)*.5+rain(p+R.x*.3,74.,1.9)*.35;c=mix(c,mix(M,vec3(.8,.87,1.),.6)*(1.-.5*Y.x),k*min(1.2,Y.z)*.5);}',
       'if(V.x>.01){float k=flakes(p,26.,1.7)+flakes(p+7.,40.,1.5)*.8+flakes(p+19.,58.,1.3)*.6;c=mix(c,vec3(.95,.97,1.)*(1.-.45*Y.x),min(1.,k)*min(1.,V.x*1.3)*.85);}',
-      'if(W.w>.03){vec2 u=vec2(p.x/R.x*.5+W.y*1.6,p.y/R.x*.9);float n=texture2D(N,u).r*.6+texture2D(N,u*2.1+vec2(W.y,.3)).g*.4,e=(p.y-B.w)/R.x;',
+      'if(W.w>.03){vec2 u=vec2(p.x/R.x*.5+W.y*.6,p.y/R.x*.9);float n=texture2D(N,u).r*.6+texture2D(N,u*2.+vec2(W.y*.2,.3)).g*.4,e=(p.y-B.w)/R.x;',
         'float b=ss(-.36,.02,e)*(1.-.75*ss(.05,.75,e));c=mix(c,mix(H,vec3(lum(H)),.45)*(.96-.2*Y.x),clamp(b*W.w*(.32+1.15*n),0.,.9));}',
       'vec2 q=p/R-.5;c*=1.-dot(q,q)*(.2+.26*Y.x);c+=(hash(p+fract(T))-.5)/160.;',
       'gl_FragColor=vec4(c,1.);}'].join('\n');
