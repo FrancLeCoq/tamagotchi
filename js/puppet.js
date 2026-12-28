@@ -714,7 +714,7 @@ var Puppet=(function(){
         for(i=0;i<a.tears.length;i++){d=a.tears[i];if(d.step<2||(d.step===2&&!d.free)){c=cheek(r,p,d.e,d.q);d.X=c[0];d.Y=c[1];d.free=d.step===2;}}
     }
     // Casque : une bulle de verre qui suit la tête [x, y, rayon dans le dessin], posée sur un collier
-    var DOMES={coq_vieux:[284,196,146],chantal:[222,196,132]};
+    var DOMES={poussin:[262,165,185],petit_coq:[250,215,128],coq_ado:[264,208,142],coq_adulte:[266,160,152],coq_vieux:[284,196,146],chantal:[222,196,132]};
     function trackDome(a){
         var r=a.rig,d=DOMES[r.name];a.globe=null;if(!d||!a.helmet&&a.dome<=0)return;
         var x=r.left?r.w-d[0]:d[0],c=place(r,a.pose,x,d[1]),q=place(r,a.pose,x,d[1]+d[2]*.9);a.globe=[c[0],c[1],d[2],Math.atan2(c[0]-q[0],q[1]-c[1]),q[0],q[1]];

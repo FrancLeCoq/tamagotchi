@@ -1,8 +1,8 @@
 // ═══════════════════════════════════════════════════════════
-// MARS — le dernier grand voyage de Francis.
+// MARS — le grand voyage de Francis.
 //
-// Devenu vieux, s'il possède la fusée, il peut monter dedans et finir ses jours sur Mars : un aller simple, la fusée
-// reste posée à côté de lui, son jardin et ses poules le suivent. Ici : l'invitation, le voyage étape par étape
+// Dès qu'il possède la fusée, à tout âge, il peut monter dedans et vivre sur Mars : un aller simple, la fusée
+// reste posée à côté de lui, son jardin et ses poules le suivent, et il continue de grandir là-bas. Ici : l'invitation, le voyage étape par étape
 // (js/world.js dessine le trajet), la vie là-bas (casque, pesanteur légère, petites phrases, vent) et les visiteurs.
 // Le ciel et la météo de Mars sont dans js/weather.js, ses trouvailles dans js/finds.js.
 //   Mars.here()  vit-il sur Mars ?     Mars.ready()  peut-il partir ?     Mars.ask()  l'invitation
@@ -13,7 +13,8 @@ var Mars=(function(){
     function pet(){return typeof App!=='undefined'&&App.pet;}
     function el(id){return document.getElementById(id);}
     function here(){var p=pet();return view===null?!!(p&&p.mars):view;}
-    function ready(){var p=pet();return !!p&&!p.mars&&!p.estMort&&p.stade===4&&p.housingLevel===5;}
+    function ready(){var p=pet();return !!p&&!p.mars&&!p.estMort&&p.housingLevel===5;}
+    function face(){return Engine.STAGES[pet().stade].sprite;} // Francis à son âge du moment
     function later(f,ms){timers.push(setTimeout(f,ms));}
     function t(k,v){return I18n.t(k,v);}
 
@@ -48,7 +49,7 @@ var Mars=(function(){
         var p=pet(),o=el('mars-screen');if(!ready()||!o||job)return;
         if(typeof World!=='undefined')World.mars();
         p.marsAsked=1;Storage.save(p);
-        var i=el('mars-francis');if(i&&!i._puppet){var a=Puppet.attach(i,true);if(a){a.helmet=true;a.auto=['joy','lookup','flap','tilt'];a.nextGest=.8;}}
+        var i=el('mars-francis');if(i){if(i._puppet)i._puppet.setSrc(face());i.src=face();if(!i._puppet){var a=Puppet.attach(i,true);if(a){a.helmet=true;a.auto=['joy','lookup','flap','tilt'];a.nextGest=.8;}}}
         o.classList.remove('hidden');
     }
 
@@ -69,7 +70,7 @@ var Mars=(function(){
     function count(x){var c=box&&box.querySelector('.mission-count');if(!c)return;c.classList.remove('in');void c.offsetWidth;c.textContent=x;c.classList.add('in');}
     // Il s'éloigne vers la fusée (ou en revient) : il rapetisse et monte jusqu'à la porte
     function climb(out,done){
-        var w=el('pet-wrapper'),s=el('scene').clientHeight,d=door(),up=Math.max(0,s*.97-d.y),k=Math.min(.5,d.h/(Engine.STAGES[4].size*(App._isDesktop?.6:1)*.86)),near={translate:'0 0',scale:'1',opacity:1},side=(k-1)*50+'% ',far={translate:side+-up+'px',scale:String(k),opacity:1},gone={translate:side+-up+'px',scale:String(k*.96),opacity:0};
+        var w=el('pet-wrapper'),s=el('scene').clientHeight,d=door(),up=Math.max(0,s*.97-d.y),k=Math.min(.5,d.h/(Engine.STAGES[pet().stade].size*(App._isDesktop?.6:1)*.86)),near={translate:'0 0',scale:'1',opacity:1},side=(k-1)*50+'% ',far={translate:side+-up+'px',scale:String(k),opacity:1},gone={translate:side+-up+'px',scale:String(k*.96),opacity:0};
         var sas=document.createElement('i');sas.className='mission-door';sas.style.cssText='left:'+d.x+'px;top:'+d.y+'px;height:'+d.h*1.15+'px;width:'+d.h*.72+'px';el('scene').appendChild(sas);
         w.style.visibility='visible';w.style.transformOrigin='50% 100%';job.step=out?'out':'board';
         if(w.animate){far.offset=out?.12:.88;job.anim=w.animate(out?[gone,far,near]:[near,far,gone],{duration:2100,easing:'linear',fill:'both'});}
@@ -105,7 +106,7 @@ var Mars=(function(){
     }
     // Francis flotte derrière le hublot
     function porthole(){
-        var h=document.createElement('div'),f=Puppet.create('assets/sprites/coq_vieux.png');h.className='hublot';f.className='hublot-coq';f.actor.helmet=true;f.actor.floaty=true;f.actor.auto=['joy','flap','tilt','lookup'];f.actor.nextGest=1.2;
+        var h=document.createElement('div'),f=Puppet.create(face());h.className='hublot';f.className='hublot-coq';f.actor.helmet=true;f.actor.floaty=true;f.actor.auto=['joy','flap','tilt','lookup'];f.actor.nextGest=1.2;
         var g=document.createElement('div');g.className='hublot-vue';g.appendChild(f);h.appendChild(g);box.appendChild(h);
     }
     // On change de planète ; l'horloge aussi, pour de bon
