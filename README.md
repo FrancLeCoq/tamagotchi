@@ -20,7 +20,7 @@ A full Tamagotchi-style game playable directly inside Telegram. Raise **Francis*
 - **Garden**: flower bed, lantern, windmill, scarecrow, birdhouse and wishing well stand in the scene, follow the light, wind and snow, and each has a real effect (`js/garden.js`, drawings in `js/art.js`)
 - **Living world**: sky, clouds, sun, moon phases, stars, wind, shadows and puddles are computed live and shared by the splash screen, the main scene and the enclosure
 - **Living weather**: rain, thunderstorms, snow, mist, wind, rainbows and northern lights, following the real season (snow in winter, petals in spring, leaves in autumn)
-- **Characters in relief**: lit by the sun, the moon and the lightning; Francis turns his head towards your finger, turns around in 3D, walks where you tap, gets wet, shivers in the snow and jumps at thunder
+- **Characters in relief**: lit by the sun, the moon and the lightning; everyone turns around in 3D (Francis, hens, foxes, Chantal, the hunter); Francis turns his head towards your finger, walks where you tap, gets wet, shivers in the snow and jumps at thunder
 - **Housing upgrades**: Henhouse → Wooden house → Brick house → Castle → Palace → SpaceX
 - **Mission to Mars**: as soon as Francis owns the SpaceX rocket, at any age, he can climb aboard for a one-way trip (lift-off, space, atmospheric entry, landing). The game then goes on (and he keeps growing) in a Martian scene, the rocket standing beside him: blue sunsets, two moons, dust storms, light gravity, a glass helmet, new finds and friendly visitors (`js/mars.js`; the landscape is rendered by `tools/mars.py`)
 - **Bilingual**: English (default) / French, switchable instantly via flag buttons
@@ -54,7 +54,7 @@ Backend (shared with the other Franc games): `https://mubqtnqulpyehkgubhnh.supab
 
 Events trigger during play, each with a ~10s intro animation, a choice, and a ~10s outcome animation:
 
-- **Foxes** 🦊 — hide Francis and call the hunter (pay a −10% pot tax, −5% with the scarecrow, coins fly away as he leaves) or risk it.
+- **Foxes** 🦊 — the pack gallops all over the field, circles Francis and leaps at him while he runs for his life. Hide Francis and call the hunter (pay a −10% pot tax, −5% with the scarecrow, coins fly away as he leaves) or risk it. The hunter runs in, fires warning shots into the sky and chases the foxes away; none is hurt.
 - **Storm** 🌪️ — tornadoes roam the whole screen with heavy rain; hide Francis or "learn to fly".
 - **Covid19** 🦠 — red/blue siren décor and floating viruses; vaccinate (viruses fade out) or refuse.
 - **Chantal's visit** 👩‍🌾 — hug her (hearts) or collect the eggs (coins); the animation runs until she leaves.
@@ -111,7 +111,8 @@ francis-le-coq/
 │   ├── weather_imgs.js     # Weather sprite data
 │   ├── farm.js             # Enclosure / hens / eggs
 │   ├── minigames.js        # Mini-games
-│   ├── foxes.js            # Fox pack of the fox event (circling, stalking, pouncing, fleeing)
+│   ├── foxes.js            # Fox pack of the fox event (galloping across, circling, pouncing, fleeing)
+│   ├── hunter.js           # Hunter of the fox event (run, warning shots, chase, lookout)
 │   ├── features.js         # Events, daily quests, journal
 │   └── app.js              # Main controller
 ├── assets/

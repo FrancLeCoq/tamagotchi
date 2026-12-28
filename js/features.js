@@ -220,16 +220,11 @@ var Features = {
     _runChasseur:function(pet,cout){
         var scene=document.getElementById('scene');if(!scene)return;
         var self=this;
-        // Les renards s'enfuient à l'arrivée du chasseur
-        Foxes.flee();
+        var sr=document.getElementById('evt-siren');if(sr)sr.remove();
+        // Il accourt, les renards détalent (js/hunter.js) ; la meute quitte le décor de l'alerte avant qu'on le nettoie
+        Foxes.rout(Hunter.where);
         this._clearTmp();
-        var s=document.getElementById('evt-siren');if(s)s.remove();
-        var W=scene.clientWidth||360,hw=scene.clientHeight*.8*467/700; // 467×700 : taille de l'image
-        var hunter=Puppet.create('assets/events/chasseur.png','width:100%;height:100%'),mid=(W-hw)/2;
-        hunter.className='evt-hunter evt-tmp';
-        hunter.style.cssText='position:absolute;left:0;bottom:4%;height:80%;width:'+hw+'px;z-index:4;pointer-events:none'; // devant le bâtiment, derrière Francis
-        scene.appendChild(hunter);
-        hunter.actor.stroll(hunter,-hw,mid,W*.42,function(){hunter.actor.auto=['wave','tilt'];hunter.actor.play('wave');});
+        Hunter.start(scene);
         // Message affiché en haut comme l'événement tempête (bannière scène, pas de débordement)
         if(typeof Renderer!=='undefined')Renderer.sceneNotif(I18n.t('ev_band_hunter')+(cout?' (-'+cout+' 🪙)':''));
         this._sceneCountdown(10,'',function(){
@@ -239,8 +234,7 @@ var Features = {
                 self._runCoinLoss(cout);
                 if(typeof Storage!=='undefined')Storage.save(pet);
             }
-            hunter.actor.auto=false;
-            hunter.actor.stroll(hunter,mid,W+hw*.2,W*.5,function(){if(hunter.parentNode)hunter.remove();});
+            Hunter.leave();
             self._stopAlarm();
             if(typeof Renderer!=='undefined'){Renderer.update(pet||App.pet);Renderer.sceneNotif(I18n.t('ev_toast_secured'));}
         });

@@ -1,20 +1,23 @@
 // ═══════════════════════════════════════════════════════════
 // FOXES — La meute de l'événement « renard ».
 //
-// Les renards arrivent par vagues, encerclent Francis, rampent, s'arrêtent pour
-// l'observer, traversent au galop et bondissent vers lui. Le cercle se resserre
-// avec le temps. Quand le chasseur arrive : sursaut, puis débandade.
+// Les renards déboulent par vagues et sèment la panique : ils traversent le terrain au
+// galop, seuls ou à la file, ressortent d'un côté et reviennent de l'autre, tournent
+// autour de Francis, bondissent vers lui. À peine un temps d'arrêt, et ils repartent.
+// Quand le chasseur arrive (js/hunter.js), ils détalent dans tous les sens ; chaque
+// coup de semonce les fait sauter en l'air et vide un peu plus le terrain.
 //
 // Le sol est vu en perspective : plus un renard est haut dans la scène, plus il
 // est loin, donc petit et lent. Trois calques le font passer derrière le
 // bâtiment, derrière Francis ou devant lui.
 //
-//   Foxes.start(scene)   Foxes.flee()   Foxes.stop()
+//   Foxes.start(scene)   Foxes.rout(fn)   Foxes.bang(tous)   Foxes.flee()   Foxes.stop()
+//   Foxes.near(x)  le renard le plus proche       Foxes.ground()  où Francis a les pattes
 // ═══════════════════════════════════════════════════════════
 var Foxes=(function(){
     var COUNT=9,NEAR=.15; // échelle du dessin tout au premier plan
-    var SPEED={run:300,trot:100,stalk:27},ACCEL={run:640,trot:260,stalk:90};
-    var scene=null,layers=[],pack=[],puffs=[],run=0,time=0,cool=0,fleeing=false;
+    var SPEED={run:390,trot:120,stalk:27},ACCEL={run:900,trot:300,stalk:90};
+    var scene=null,layers=[],pack=[],puffs=[],run=0,time=0,cool=0,fleeing=false,hunter=null;
     var W=0,H=0,D=1,top=0,yFar=0,yNear=0,yBase=0,size=1,prey={x:0,y:0},frame=0;
 
     function rnd(a,b){return a+Math.random()*(b-a);}
@@ -58,36 +61,67 @@ var Foxes=(function(){
     }
     function go(f,gait,x,y){f.mode='move';f.gait=gait;f.tx=x;f.ty=y;f.bend=rnd(-.7,.7);f.t=6;f.a.setState(gait==='stalk'?'stalk':'idle');}
     function watch(f,sec){
-        f.mode='watch';f.t=sec;f.a.setState(Math.random()<.35?'stalk':'idle');
-        var r=Math.random();if(r<.3)f.a.play('tilt');else if(r<.5)f.a.play('peck'); // penche la tête, ou renifle le sol
+        f.mode='watch';f.t=sec;f.a.setState(Math.random()<.5?'stalk':'idle');
+        if(Math.random()<.4)f.a.play('tilt'); // penche la tête
+    }
+    // Traverse tout le terrain et disparaît ; ses voisins lui emboîtent le pas
+    function dash(f,dir,y){
+        go(f,'run',dir>0?W+80*size:-80*size,clamp(y,yFar,yNear));f.out=true;f.bend=rnd(-.35,.35);f.t=9;
+    }
+    function lead(f){
+        var dir=f.x<W/2?1:-1,y=yFar+(yNear-yFar)*Math.pow(Math.random(),.8),n=Math.random()<.65?2:1;
+        dash(f,dir,y);
+        pack.filter(function(o){return o!==f&&(o.mode==='move'||o.mode==='watch')&&!o.out&&(o.x-f.x)*dir<20&&far(o.x,o.y,f.x,f.y)<240*size;}).slice(0,n)
+            .forEach(function(o,i){dash(o,dir,y+(i?-26:22)*size);o.zeal=f.zeal*rnd(.93,1.02);});
+    }
+    // Ressorti d'un côté : il revient par là, à une autre profondeur
+    function back(f){
+        var dir=f.x<W/2?1:-1,p;f.out=false;f.mode='wait';f.t=rnd(.05,.5);f.vx=f.vy=0;f.zeal=rnd(.85,1.2);
+        f.y=yFar+(yNear-yFar)*Math.random();f.lx=f.x;f.ly=f.y;f.a.look(dir);f.a.face=dir;
+        if(Math.random()<.4){f.tx=dir>0?W+80*size:-80*size;f.ty=clamp(f.y+rnd(-50,50),yFar,yNear);f.out=true;}
+        else{p=spot(f,150);f.tx=p[0];f.ty=p[1];}
+    }
+    // Tourne au galop autour de Francis
+    function orbit(f){
+        f.mode='orbit';f.gait='run';f.t=rnd(1.3,2.8);f.bend=0;f.r=rnd(105,175)*size;
+        f.dir=((f.x-prey.x)*f.vy-(f.y-prey.y)*2*f.vx||rnd(-1,1))>0?1:-1;f.a.setState('idle');
     }
     function next(f){
-        var s=scaleAt(f.y),d=far(f.x,f.y,prey.x,prey.y),want=230-110*Math.min(1,time/9),r=Math.random(),p;
-        if(cool<=0&&time>3&&d>80*s&&d<210*s&&Math.abs(f.y-prey.y)<55&&f.y>yBase){
-            cool=rnd(1.3,2.8);f.mode='pounce';f.t=0;f.x0=f.x;f.y0=f.y;f.hit=false;
+        var s=scaleAt(f.y),d=far(f.x,f.y,prey.x,prey.y),r=Math.random(),p;
+        if(hunter){ // le chasseur est là : n'importe où, mais loin de lui
+            var hx=hunter();f.a.tempo=1.35;
+            if(r<.28)return dash(f,Math.random()<.8?(f.x<hx?-1:1):(f.x<hx?1:-1),f.y+rnd(-60,60));
+            p=null;for(var n=0;n<6;n++){var q=[rnd(.05,.95)*W,rnd(yFar,yNear)];if(!p||Math.abs(q[0]-hx)>Math.abs(p[0]-hx))p=q;}
+            return go(f,'run',p[0],p[1]);
+        }
+        if(cool<=0&&time>1.8&&d>80*s&&d<210*s&&Math.abs(f.y-prey.y)<55&&f.y>yBase){
+            cool=rnd(1,2.2);f.mode='pounce';f.t=0;f.x0=f.x;f.y0=f.y;f.hit=false;
             var side=f.x<prey.x?-1:1,reach=Math.min(130*s,Math.abs(f.x-prey.x)-60*s);
             f.x1=f.x-side*Math.max(20*s,reach);f.y1=f.y+(prey.y-f.y)*.4;f.tx=f.x1;f.ty=f.y1;
             f.vx=f.vy=0;f.a.setState('idle');f.a.look(-side);f.a.play('pounce');return;
         }
-        if(f.was!=='watch'&&r<.5){f.was='watch';watch(f,rnd(.5,1.5));return;}
+        if(f.was!=='watch'&&r<.2){f.was='watch';watch(f,rnd(.25,.7));return;}
         f.was='move';
-        if(r<.68){ // rampe vers lui, un peu de biais
-            var k=Math.min(.5,Math.max(0,(d-95*s)/d)),q=rnd(-26,26);
-            go(f,'stalk',f.x+(prey.x-f.x)*k+q*.5,clamp(f.y+(prey.y-f.y)*k+q*.5,yFar,yNear));f.t=rnd(1.2,2.6);
-        }else{p=spot(f,want*rnd(.8,1.3));go(f,far(f.x,f.y,p[0],p[1])>150*s?'run':'trot',p[0],p[1]);}
+        if(r<.5)lead(f);
+        else if(r<.75&&d<260*size)orbit(f);
+        else{ // file de l'autre côté de Francis
+            p=null;for(var i=0;i<4&&!(p&&(p[0]-prey.x)*(f.x-prey.x)<0);i++)p=spot(f,rnd(110,220));
+            go(f,'run',p[0],p[1]);
+        }
     }
 
     // ═══ MOUVEMENT ═══
+    function dust(f,dir,k){var s=scaleAt(f.y);puffs.push({x:f.x-dir*34*s,y:f.y,s:s*k,t:0});}
     function face(f,dx,dt){
         f.turn-=dt;var dir=dx<0?-1:1;
-        if(f.a.facing!==dir&&f.turn<=0){f.a.look(dir);f.turn=.35;}
+        if(f.a.facing!==dir&&f.turn<=0){f.a.look(dir);f.turn=.35;if(f.gait==='run')dust(f,-dir,1.3);}
     }
     function steer(f,dt,s){
         var dx=f.tx-f.x,dy=(f.ty-f.y)*2,left=Math.sqrt(dx*dx+dy*dy),A=ACCEL[f.gait]*s;
         if(left<5*s)return true;
         // Trajectoire courbe, qui se redresse à l'approche ; freinage avant l'arrivée
         var b=f.bend*Math.min(1,left/(140*s)),c=Math.cos(b),q=Math.sin(b),v=SPEED[f.gait]*s*f.zeal;
-        if(!f.gone)v=Math.min(v,Math.sqrt(1.5*A*left));
+        if(!f.gone&&!f.out&&f.mode!=='orbit')v=Math.min(v,Math.sqrt(1.5*A*left));
         var ax=(dx*c-dy*q)/left*v-f.vx,ay=(dx*q+dy*c)/left*v-f.vy,m=Math.sqrt(ax*ax+ay*ay);
         if(m>A*dt){ax*=A*dt/m;ay*=A*dt/m;}
         f.vx+=ax;f.vy+=ay;
@@ -100,7 +134,15 @@ var Foxes=(function(){
         var s=scaleAt(f.y),a=f.a;
         f.t-=dt;
         if(f.mode==='wait'){if(f.t<=0)go(f,'run',f.tx,f.ty);else return;}
-        else if(f.mode==='move'){if(steer(f,dt,s)||(f.t<=0&&!f.gone))next(f);}
+        else if(f.mode==='move'){
+            var there=steer(f,dt,s);
+            if(f.out){if(f.tx<0?f.x<-60*size:f.x>W+60*size){if(hunter&&time>hunter.t){f.gone=true;f.x=-999;}else back(f);return;}if(f.t<=0)next(f);}
+            else if(there||(f.t<=0&&!f.gone))next(f);
+        }
+        else if(f.mode==='orbit'){
+            var an=Math.atan2((f.y-prey.y)*2,f.x-prey.x)+f.dir*.75;f.tx=prey.x+Math.cos(an)*f.r;f.ty=clamp(prey.y+Math.sin(an)*f.r/2,yFar,yNear);
+            steer(f,dt,s);if(f.t<=0)next(f);
+        }
         else if(f.mode==='watch'){brake(f,dt,s);face(f,prey.x-f.x,dt);if(f.t<=0)next(f);}
         else if(f.mode==='pounce'){
             var u=-f.t/1.25,k=clamp((u-.42)/.42,0,1);
@@ -108,22 +150,27 @@ var Foxes=(function(){
             if(u>.5&&!f.hit){f.hit=true;Renderer.startled(f.x-prey.x);}
             if(u>1){var side=f.x<prey.x?-1:1;go(f,'run',clamp(prey.x+side*rnd(150,250)*size,.05*W,.95*W),clamp(f.y+rnd(-60,20),yFar,yNear));} // et se replie
         }
-        else if(f.mode==='startle'){brake(f,dt,s);if(f.t<=0){a.setState('idle');go(f,'run',f.edge,f.ty);f.gone=true;f.bend=rnd(-.2,.2);}else if(f.t<.42&&!f.hop){f.hop=true;a.play('startle');}}
+        else if(f.mode==='startle'){
+            brake(f,dt,s);
+            if(f.t<=0){
+                a.setState('idle');a.tempo=1.35;
+                if(f.leave){go(f,'run',f.edge,f.ty);f.gone=true;f.bend=rnd(-.2,.2);}else next(f);
+            }else if(f.t<.42&&!f.hop){f.hop=true;a.play('startle');}}
         f.x+=f.vx*dt;f.y+=f.vy*dt/2;
         if(!f.gone)f.y=clamp(f.y,yFar,yNear);
         a.walk(far(f.lx,f.ly,f.x,f.y)/(NEAR*s));f.lx=f.x;f.ly=f.y;
         var ph=a.phase;a.update(dt);
         // Poussière à chaque foulée de galop
-        if(a.phase<ph&&Math.abs(f.vx)>170*s)puffs.push({x:f.x-a.facing*34*s,y:f.y,s:s,t:0});
+        if(a.phase<ph&&Math.abs(f.vx)>150*s)dust(f,a.facing,1);
     }
     // Les renards gardent leurs distances entre eux, et n'entrent pas dans Francis
     function spread(dt){
         var ease=Math.min(1,dt*5),i,j;
         for(i=0;i<pack.length;i++){
-            var A=pack[i];if(A.mode==='pounce'||A.mode==='wait'||A.gone)continue;
+            var A=pack[i];if(A.mode==='pounce'||A.mode==='wait'||A.gone||A.out&&(A.x<0||A.x>W))continue;
             for(j=0;j<pack.length;j++){
                 var B=pack[j];if(i===j||B.mode==='wait')continue;
-                var d=far(A.x,A.y,B.x,B.y),min=92*scaleAt(A.y);
+                var d=far(A.x,A.y,B.x,B.y),min=(A.mode==='watch'?92:64)*scaleAt(A.y);
                 if(d<min&&d>.1){A.x+=(A.x-B.x)/d*(min-d)*ease*.5;A.y+=(A.y-B.y)/d*(min-d)*ease*.5;}
             }
             var e=far(A.x,A.y,prey.x,prey.y),near=78*scaleAt(A.y);
@@ -166,37 +213,60 @@ var Foxes=(function(){
     }
 
     function start(el){
-        stop();scene=el;time=0;cool=0;fleeing=false;
+        stop();scene=el;time=0;cool=0;fleeing=false;hunter=null;
         // Calques : derrière le bâtiment, derrière Francis, devant Francis
         [2,4,6].forEach(function(z){var c=document.createElement('canvas');c.className='evt-fox evt-tmp';c._z=z;c._on=true;scene.appendChild(c);layers.push(c);});
         measure();track();
         for(var i=0;i<COUNT;i++){
-            var f={a:new Puppet.Actor('renards'),mode:'wait',gait:'run',vx:0,vy:0,turn:0,bend:0,zeal:rnd(.85,1.2),was:'',tx:0,ty:0};
+            var f={a:new Puppet.Actor('renards'),mode:'wait',gait:'run',vx:0,vy:0,turn:0,bend:0,zeal:rnd(.85,1.2),was:'',tx:0,ty:0,out:false,leave:false};
             f.a.tempo=1.2;
-            // Trois éclaireurs, puis une vague de chaque côté
-            f.t=i<3?.1+i*.35:(i<6?1.3+rnd(0,.7):2.6+rnd(0,.9));
-            var p=spot(f,190);f.tx=p[0];f.ty=p[1];
-            var left=i<3?i%2===0:i<6;
-            f.x=left?-70*size:W+70*size;f.y=clamp(p[1]+rnd(-40,40),yFar,yNear);f.lx=f.x;f.ly=f.y;
-            f.a.look(left?1:-1);f.a.face=f.a.facing;
+            // Trois éclaireurs traversent d'une traite, puis une vague de chaque côté
+            f.t=i<3?.05+i*.22:(i<6?.9+(i-3)*.18:1.9+(i-6)*.2);
+            var left=i<3||i>5,p=spot(f,150);f.tx=p[0];f.ty=p[1];
+            f.x=left?-70*size:W+70*size;f.y=clamp(p[1]+rnd(-40,40),yFar,yNear);
+            if(i<3){f.tx=W+80*size;f.y=yFar+(yNear-yFar)*(.45+i*.22);f.ty=clamp(f.y+rnd(-20,20),yFar,yNear);f.out=true;f.zeal=1.1;}
+            f.lx=f.x;f.ly=f.y;f.a.look(left?1:-1);f.a.face=f.a.facing;
             pack.push(f);
         }
         var id=++run;Puppet.join(function(dt){return id===run?tick(dt):null;});
     }
+    // Le chasseur arrive ; fn donne sa position. Ils ne pensent plus qu'à l'éviter.
+    function rout(fn){
+        if(!layers.length)return;
+        hunter=fn;hunter.t=time+4.6; // passé ce délai, celui qui sort du terrain ne revient plus
+        layers.forEach(function(c){c.className='evt-fuite';}); // ne pas être effacés avec le reste du décor
+        pack.forEach(function(f){if(f.mode!=='wait'&&!f.gone)hop(f,rnd(0,.35),false);});
+    }
+    // Sursaute sur place dans `wait` secondes, puis détale (pour de bon si leave)
+    function hop(f,wait,leave){
+        f.mode='startle';f.t=.42+wait;f.hop=false;f.out=false;f.zeal=rnd(1.2,1.5);f.leave=leave;
+        var hx=hunter?hunter():W/2,dir=f.x<hx?-1:1;if(Math.random()<.18)dir=-dir; // le plus affolé passe sous son nez
+        f.edge=dir<0?-130*size:W+130*size;f.ty=clamp(f.y+rnd(-25,25),yFar,yNear);
+    }
+    // Coup de feu : tous en l'air, le bruit arrive aux plus proches d'abord
+    function bang(all){
+        var hx=hunter?hunter():W/2,on=pack.filter(function(f){return f.mode!=='wait'&&!f.gone;}).sort(function(a,b){return Math.abs(b.x-hx)-Math.abs(a.x-hx);});
+        pack=pack.filter(function(f){return f.mode!=='wait'||!all;});
+        // le dernier reste pétrifié un instant de plus
+        on.forEach(function(f,i){hop(f,Math.abs(f.x-hx)/2200+rnd(0,.08)+(all&&i===on.length-1?1.1:0),all||i<on.length/3);});
+        if(all)fleeing=true;
+    }
     function flee(){
         if(!layers.length)return;
-        fleeing=true;
-        layers.forEach(function(c){c.className='evt-fuite';}); // ne pas être effacés avec le reste du décor
-        pack=pack.filter(function(f){return f.mode!=='wait';});
-        pack.forEach(function(f){
-            f.mode='startle';f.t=.42+rnd(0,.5);f.hop=false;f.zeal=rnd(1.3,1.6);
-            f.edge=(f.x<W/2)===(Math.random()<.85)?-130*size:W+130*size;f.ty=clamp(f.y+rnd(-25,25),yFar,yNear);
-        });
+        if(!hunter)rout(function(){return W/2;});
+        fleeing=true;pack=pack.filter(function(f){return f.mode!=='wait';});
+        pack.forEach(function(f){if(!f.gone)hop(f,rnd(0,.5),true);});
+    }
+    // Le plus proche de x (px dans la scène) : [x, y], ou null
+    function near(x){
+        var b=null;pack.forEach(function(f){if(f.mode!=='wait'&&f.x>-20&&f.x<W+20&&(!b||Math.abs(f.x-x)<Math.abs(b.x-x)))b=f;});
+        return b&&[b.x,b.y];
     }
     function stop(){
         run++;
         layers.forEach(function(c){if(c.parentNode)c.parentNode.removeChild(c);});
-        layers=[];pack=[];puffs=[];
+        layers=[];pack=[];puffs=[];hunter=null;
     }
-    return {start:start,flee:flee,stop:stop,_pack:function(){return pack;}};
+    return {start:start,rout:rout,bang:bang,flee:flee,stop:stop,near:near,
+        on:function(){return !!layers.length;},ground:function(){return layers.length?{x:prey.x,y:prey.y}:null;},left:function(){return pack.length;},_pack:function(){return pack;}};
 })();
