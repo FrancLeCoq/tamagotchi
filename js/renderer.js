@@ -22,7 +22,7 @@ var Renderer={
 
     // ═══ ATTITUDE — sans nom : celle de l'événement en cours, sinon celle de l'humeur ═══
     _setState:function(name){this.actor.setState(name||this._tempState||this._eventMood||this._moodState);},
-    setEventMood:function(m){this._eventMood=m||null;if(!this._actionLock&&!this._calinLock)this._setState();},
+    setEventMood:function(m){this._eventMood=m||null;if(m!=='scared'&&this._fear){this._fear=this._walking=false;this._rest=.6;}if(!this._actionLock&&!this._calinLock)this._setState();},
     _petScale:function(){return (typeof App!=='undefined'&&App._isDesktop)?.6:1;}, // même valeur que .is-desktop-frame .pet-wrapper
     _turn:function(dir){this.walkDir=dir<0?-1:1;this.actor.look(this.walkDir);},
     _faceTo:function(x){if(Math.abs(x-this.currentPetX)>2)this._turn(x-this.currentPetX);},
@@ -227,8 +227,9 @@ var Renderer={
         var dx=(x-this.currentPetX)/100*W,left=Math.abs(dx),dir=dx<0?-1:1;
         if(left<.5){this._walkV=0;return true;}
         if(dir!==this.walkDir||a.facing!==dir){this._walkV=0;this._turn(dir);}
-        var max=Engine.STAGES[pet.stade].size*.33*sc*({sad:.65,sick:.5}[a.state]||1)*(pet.stade===4?.75:1)*(this._goal&&this._goal.run||1);
+        var max=Engine.STAGES[pet.stade].size*.33*sc*({sad:.65,sick:.5}[a.state]||1)*(pet.stade===4?.75:1)*(this._goal&&this._goal.run||(this._fear?2.5:1));
         var want=Math.min(max,Math.sqrt(3.2*max*left)+4);
+        if(a.face!==a.facing)want*=Math.max(.12,a.face*dir); // il finit de se tourner avant de prendre son élan
         this._walkV+=Math.max(-4*max*dt,Math.min(2.6*max*dt,want-this._walkV));
         var d=Math.min(left,this._walkV*dt);
         this.currentPetX+=dir*d/W*100;
@@ -239,11 +240,35 @@ var Renderer={
     // Un renard lui saute dessus : il fait face et sursaute
     startled:function(dx){
         if(this._actionLock||this._asleep)return;
-        this._turn(dx);this._rest=1.3;this.actor.play(Math.random()<.5?'flap':'wince');
+        this._turn(dx);this._rest=.7;this._walking=false;this.actor.play(Math.random()<.6?'flap':'wince');
+    },
+    // Les renards sont là : il court d'un côté puis de l'autre en battant des ailes, toujours à l'opposé du plus proche
+    _panic:function(pet,dt){
+        var W=this.els.scene.clientWidth||360,x=this.currentPetX;
+        if(this._walking&&this._fear){
+            if(this._advance(this.walkTarget,pet,dt)){this._walking=false;this._rest=Math.random()<.5?.08:.25+Math.random()*.5;}
+            else if(!this.actor.busy()&&Math.random()<dt*.9)this.actor.play('flap');
+            return;
+        }
+        this._walkV=0;this._walking=false;this._rest-=dt;
+        if(this._rest>0)return;
+        var f=Foxes.near(x/100*W),bad=f?f[0]/W*100:50,best=x,top=-1e9,h=Hunter.where()/W*100; // il laisse la place au chasseur
+        for(var i=0;i<6;i++){
+            var q=16+Math.random()*68,d=Math.abs(q-x),score=Math.min(d,42)+((q-x)*(bad-x)<0?26:0)-(d<16?60:0)-(h>0&&Math.abs(q-h)<27?120:0)+(h>0&&Math.abs(x-h)>27&&d<16?80:0);
+            if(score>top){top=score;best=q;}
+        }
+        this.walkTarget=best;this._walking=this._fear=true;
+    },
+    // Le danger est passé : il se tourne vers son sauveur et saute de joie
+    relieved:function(dx){
+        this._walking=this._fear=false;this._rest=2.4;
+        if(this._actionLock||this._calinLock||this._asleep||!this.actor)return;
+        this._turn(dx);this.actor.play('joy');
     },
     // Promenade libre : marcher un peu, s'arrêter, picorer, gratter, regarder autour…
     _wander:function(pet,dt){
         var maxX=this._chantalActive?48:85;
+        if(this._eventMood==='scared'&&typeof Foxes!=='undefined'&&Foxes.on()){this._panic(pet,dt);return;}
         if(this._eventMood==='scared'){ // il a peur : il reste sur place et guette de tous côtés
             this._walkV=0;this._walking=false;this._rest-=dt;
             if(this._rest<=0){this._rest=.5+Math.random()*1.6;this._turn(-this.walkDir);}
@@ -293,11 +318,9 @@ var Renderer={
     },
 
     // ═══ COUNTDOWN — styled with label + timer ═══
-    _countdown:function(label,seconds,color,onEnd,raisePct){
+    _countdown:function(label,seconds,color,onEnd){
         if(typeof color==='function'){onEnd=color;color='#44cc66';}
         var cd=document.createElement('div');cd.className='countdown-display';
-        // Décale le bloc vers le haut de raisePct% de la hauteur de la scène (ex: 3)
-        if(raisePct){var sh=(this.els.scene&&this.els.scene.clientHeight)?this.els.scene.clientHeight:600;var nt=8-(sh*raisePct/100);cd.style.top=Math.max(2,nt)+'px';}
         cd.innerHTML='<div class="cd-label" style="color:'+color+'">'+label+'</div><div class="cd-ring"><svg viewBox="0 0 40 40"><circle class="cd-track" cx="20" cy="20" r="16"/><circle class="cd-fill" cx="20" cy="20" r="16" id="cd-arc-'+Date.now()+'"/></svg><span class="cd-num">'+seconds+'</span></div>';
         this.els.scene.appendChild(cd);
         var remaining=seconds;var total=seconds;
@@ -385,7 +408,7 @@ var Renderer={
         var feedLoop=setInterval(function(){self._flyItemToPet(emoji,false,55,true,'bite');},1500);
         var timer=this._countdown(I18n.t('lbl_eating'),seconds,'#44cc66',function(){
             clearInterval(feedLoop);big.remove();self._endAction();if(onEnd&&App.pet)onEnd();
-        },3);
+        });
     },
 
     // ═══ LECTURE — book at pet HEIGHT, pet looks right at it ───
@@ -403,7 +426,7 @@ var Renderer={
         var loop=setInterval(function(){self._flyItemToPet('🧠',false);},1400);
         var timer=this._countdown(I18n.t('lbl_reading'),40,'#4a90d9',function(){
             clearInterval(loop);book.remove();self._studyLock=false;self._endAction();if(onEnd&&App.pet)onEnd();
-        },3);
+        });
     },
 
     // ═══ DOUCHE — 30s, showerhead above pet ═══
@@ -475,7 +498,7 @@ var Renderer={
         var loop=setInterval(function(){self._flyItemToPet('🪥',false,55,true);},1500);
         var timer=this._countdown(I18n.t('lbl_brushing'),20,'#3498db',function(){
             clearInterval(loop);big.remove();self._endAction();if(onEnd&&App.pet)onEnd();
-        },3);
+        });
     },
 
     // ═══ CALINER — la poule arrive par la gauche, ils se blottissent, puis elle repart ═══

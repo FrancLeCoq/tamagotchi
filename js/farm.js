@@ -263,6 +263,7 @@ var Farm = {
                     if(Math.abs(dx2)>3&&h.a.facing!==(dx2<0?-1:1)){h.a.look(dx2);h.v=0;}
                     // accélère au départ, ralentit à l'arrivée
                     var want=Math.min(h.speed,Math.sqrt(3.2*h.speed*left)+3);
+                    if(h.a.face!==h.a.facing)want*=Math.max(.12,h.a.face*h.a.facing);
                     h.v+=Math.max(-4*h.speed*dt,Math.min(2.6*h.speed*dt,want-h.v));
                     var d=Math.min(left,h.v*dt);h.x+=dx2/left*d;h.y+=dy2/left*d;
                 }

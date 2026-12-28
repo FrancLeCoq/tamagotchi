@@ -64,7 +64,9 @@ var Puppet=(function(){
             wing=(1-ss(.6,1.2,d))*ss(.1,.85,Math.sqrt(Math.pow(x-r.wing[4],2)+Math.pow(y-r.wing[5],2))/(r.wing[2]+r.wing[3]));
         }
         if(r.basket){var bb=y<430?150+(y-400)*.5:165-(y-430)*.2;prop=ss(352,392,y)*ss(bb+8,bb-12,r.left?r.w-x:x);}
-        if(r.gun)tail=ss(r.gun[1],r.gun[0],x);
+        if(r.gun){ // le bras part de l'épaule, le fusil est tenu au bout
+            var up=285-Math.max(0,200-x),low=402-Math.max(0,x-180)*.9,arm=ss(up,up+20,y)*ss(low,low-16,y);tail=ss(195,180,x)*(1-arm)+ss(202,146,x)*arm;wing=ss(286,212,x)*arm*(1-tail);head*=1-tail;
+        }
         var f=0;
         if(r.face){d=Math.sqrt(Math.pow(x-r.face[0],2)+Math.pow(y-r.face[1],2))/r.face[2];f=(1-ss(0,1,d))*head;}
         var wave=tail*tail;
@@ -80,13 +82,60 @@ var Puppet=(function(){
         var i=clamp(Math.round(x/r.w*d.w),0,d.w-1),j=clamp(Math.round(y/r.h*d.h),0,d.h-1);
         return d.v[j*d.w+i]/255*150*r.u;
     }
+    // ── La vue de face ──
+    // Le dessin est de trois quarts. Pour chaque point, front() dit de combien il se déplace quand le personnage nous
+    // regarde en face : la tête et le corps se recentrent sur l'axe, le regard glisse au milieu, l'aile file sur le côté,
+    // la queue (ou le fusil) passe derrière, le panier devant, les pattes se rangent côte à côte.
+    // Le demi-tour passe par là : il pivote, il ne s'aplatit plus.
+    function profile(r){
+        var n=64,L=[],R=[],j,x,y,q,o=r.solid,top=r.box[1],bot=r.box[3],low=r.hem.reduce(function(a,b){return b[1]>a[1]?b:a;}),hip=Math.min(hemAt(r.hem,r.px),low[1]-1);
+        function on(x,y){if(y>=hemAt(r.hem,x))return false;var i=Math.round(x/r.w*o.w),k=Math.round(y/r.h*o.h);return i>=0&&i<o.w&&k>=0&&k<o.h&&o.v[k*o.w+i]>110;}
+        // ce qui dépasse du corps ne compte pas dans sa largeur : queue, bras et fusil, panier
+        function mine(x,y){var w=weights(r,x,y).w;return w[2][1]<.3&&w[4][1]<.3&&!(r.gun&&w[3][1]>.3);}
+        var quad=r.kind==='quad';if(quad)r.chest=(r.legs[1].a[0]+r.legs[3].a[0])/2+8;
+        for(j=0;j<n;j++){
+            y=top+(bot-top)*(j+.5)/n;q=ss(r.face[1]+r.face[2]*.5,hip-20*r.u,y);x=y<hip?r.face[0]+(r.px-r.face[0])*q:low[0];
+            var a=x,b=x;if(on(x,y)){while(on(a-2,y)&&mine(a-2,y))a-=2;while(on(b+2,y)&&mine(b+2,y))b+=2;}
+            if(quad){a=r.w;b=0;for(x=0;x<r.w;x+=3)if(on(x,y)&&weights(r,x,y).w[1][1]>.5){a=Math.min(a,x);b=Math.max(b,x);}} // la tête d'un renard, d'une oreille à l'autre
+            L.push(b-a>30*r.u&&!(quad&&(a>r.face[0]-190||b<r.face[0]+95))?a:null);R.push(b); // au-dessus des oreilles : même largeur qu'en dessous
+        }
+        for(j=1;j<n;j++)if(L[j]===null){L[j]=L[j-1];R[j]=R[j-1];}
+        for(j=n-2;j>=0;j--)if(L[j]===null||L[j]===undefined){L[j]=L[j+1];R[j]=R[j+1];}
+        function soft(v){for(var t=0;t<3;t++)v=v.map(function(c,i){return (v[Math.max(0,i-1)]+2*c+v[Math.min(n-1,i+1)])/4;});return v;}
+        r.side=[soft(L),soft(R)];r.look=0;
+        var E=r.eyes[1]?[(r.eyes[0][0]+r.eyes[1][0])/2,(r.eyes[0][1]+r.eyes[1][1])/2]:r.face;
+        if(E){var e=edges(r,E[1]),s=(E[0]-e[0])/e[1];r.look=clamp(s/(1-s*s),0,.45);}
+    }
+    // Milieu et demi-largeur du corps (sans la queue) à cette hauteur
+    function edges(r,y){
+        var S=r.side,n=S[0].length,t=clamp((y-r.box[1])/(r.box[3]-r.box[1])*n-.5,0,n-1.001),i=t|0,f=t-i,a=S[0][i]+(S[0][i+1]-S[0][i])*f,b=S[1][i]+(S[1][i+1]-S[1][i])*f;
+        return [(a+b)/2,Math.max(10,(b-a)/2)];
+    }
+    function front(r,x,y,leg){
+        if(!r.side)return [0,0];
+        var c=r.w/2;
+        if(leg!==undefined&&leg>=0){
+            var q4=r.legs.length===4,g=r.legs[leg],o=r.legs[q4?(leg+2)%4:1-leg]||g,gap=(g.a[0]-o.a[0])*(q4?(leg%2?.62:.4):.4),foot=ss(g.a[1]-30*r.u,g.a[1]+8*r.u,y);
+            return [c+gap+(x-g.a[0]-13*r.u*foot)*(q4?.6+.2*foot:1-.3*foot)-x,(o.a[1]-g.a[1])/2-(q4&&leg%2===0?16*r.u:0)];
+        }
+        var k=weights(r,x,y),h=k.w[1][1],t=ss(.3,.85,k.w[2][1]),e=edges(r,y),s=(x-e[0])/e[1],b,to,q;
+        if(s<-1)s+=(-1-s)*1.35*(1-h); // ce qui dépasse derrière se replie dans le dos
+        b=Math.max(0,1-s*s);
+        var tw=r.kind==='bird'?.3:.14,pr=k.w[4][1];
+        to=c+(s-(tw+(r.look-tw)*h)*b)*e[1]*(.95+.05*h);
+        if(r.chest&&h<1){s=(x-r.chest)/80;if(s<-1)s=-1-(s+1)*.35;q=ss(.45,1,h);to=(c+s*80)*(1-q)+to*q;} // un renard de face : on ne voit que son poitrail
+        if(t)to+=(c+(x-(r.gun?r.gun.hand[0]:r.tail[0]))*(r.gun?.5:.12)-to)*t;
+        if(pr)to+=(c+(x-r.basket[0])*.92-to)*pr;
+        return [to-x,0];
+    }
     function buildMesh(r){
         var V=[],I=[],n=0;
-        function vert(x,y,w,f,wv,hd){
+        function vert(x,y,w,f,wv,hd,leg){
             w=w.slice().sort(function(a,b){return b[1]-a[1];});
             while(w.length<4)w.push([0,0]);
             var s=w[0][1]+w[1][1]+w[2][1]+w[3][1];
-            V.push(x,y,w[0][0],w[1][0],w[2][0],w[3][0],w[0][1]/s,w[1][1]/s,w[2][1]/s,w[3][1]/s,f,wv,depthAt(r,x,y),hd||0);
+            V.push(x,y,w[0][0],w[1][0],w[2][0],w[3][0],w[0][1]/s,w[1][1]/s,w[2][1]/s,w[3][1]/s,f,wv,r.gun&&x<195?0:depthAt(r,x,y),hd||0);
+            var d=front(r,x,y,leg);V.push(d[0],d[1]);
             return n++;
         }
         function grid(cols,rows,first){
@@ -113,7 +162,7 @@ var Puppet=(function(){
             var first=n,C=4;
             for(var c=0;c<C;c++)for(q=0;q<R.length;q++){
                 var y=R[q][0],up=1-ss(ky-.2*sp,ky+.35*sp,y),ft=ss(ay-.5*sp,ay+.15*sp,y),b=LEG+l*3;
-                vert(R[q][1]+(R[q][2]-R[q][1])*c/(C-1),y,[[b,up],[b+1,Math.max(0,1-up-ft)],[b+2,ft]],0,0);
+                vert(R[q][1]+(R[q][2]-R[q][1])*c/(C-1),y,[[b,up],[b+1,Math.max(0,1-up-ft)],[b+2,ft]],0,0,0,l);
             }
             grid(C,R.length,first);
         }
@@ -166,6 +215,7 @@ var Puppet=(function(){
         }
         if(!r.legs.length){hx=(r.box[0]+r.box[2])/2;hy=r.box[3]*.6;}
         r.px=hx;r.py=hy; // pivot du bassin
+        if(r.gun)r.gun={shoulder:[245,335],hand:[115,330]};
         r.stride=(r.stride||(r.kind==='quad'?66:(human?66:98)))*(r.stride?1:r.u);
         r.view=[r.w/2-(r.w/2+165*r.u),r.box[1]-150*r.u,r.w/2+(r.w/2+165*r.u),r.box[3]+22*r.u];
         // Zone affichée : la vue, plus la place de l'ombre portée
@@ -201,7 +251,10 @@ var Puppet=(function(){
         put(BODY,r.px,r.py,r.px+p.bx*u,r.py+p.by*u,p.br,p.bsx,p.bsy);
         for(i=1;i<NB;i++){for(var j=0;j<6;j++)B[i*6+j]=B[j];}
         if(r.neck)put(HEAD,r.neck[0],r.neck[1],apX(BODY,r.neck[0],r.neck[1])+p.hx*u,apY(BODY,r.neck[0],r.neck[1])+p.hy*u,p.br*.55+p.hr,1,1);
-        if(r.gun)put(TAIL,115,330,115+(p.gx||0)*u,330+(p.gy||0)*u,p.gr||0,1,1);
+        if(r.gun){
+            var S=r.gun.shoulder,G=r.gun.hand;put(WING,S[0],S[1],apX(BODY,S[0],S[1]),apY(BODY,S[0],S[1]),p.br*.5+p.wr,1,1);
+            put(TAIL,G[0],G[1],apX(WING,G[0],G[1]),apY(WING,G[0],G[1]),p.gr+p.br*.3,1,1);
+        }
         else if(r.tail)put(TAIL,r.tail[0],r.tail[1],apX(BODY,r.tail[0],r.tail[1]),apY(BODY,r.tail[0],r.tail[1]),p.br+p.tr,1,1);
         if(r.wing)put(WING,r.wing[4],r.wing[5],apX(BODY,r.wing[4],r.wing[5]),apY(BODY,r.wing[4],r.wing[5]),p.br+p.wr,1+p.ws,1+p.ws);
         if(r.basket)put(PROP,r.basket[0],r.basket[1],apX(BODY,r.basket[0],r.basket[1]),apY(BODY,r.basket[0],r.basket[1]),p.br*.3+p.cr,1,1);
@@ -229,8 +282,14 @@ var Puppet=(function(){
     //  yb, yh : le corps, la tête pivotent dans l'espace (positif = vers l'avant)   ph : la tête se lève (-) ou se baisse (+)
     //  lid : -1 œil ouvert … .8 fermé
     // ═══════════════════════════════════════════════════════
-    // Largeur pendant un demi-tour : on passe par une silhouette « de face », jamais par une tranche
-    function turnW(f){return (f<0?-1:1)*Math.max(.44,Math.abs(f));}
+    // Demi-tour d'un oiseau : face va de 1 (droite) à -1 (gauche). T dit à quel point il est de face, pour le corps et pour la tête,
+    // qui nous regarde un peu plus tôt et un peu plus longtemps. mix : fondu entre les deux profils, au moment où ils se confondent
+    function spin(a){var e=Math.sin(Math.abs(a.face)*Math.PI/2);return {b:1-e,h:1-Math.pow(e,1.7),mix:Math.max(0,.5-e*2.2)};}
+    function solid(r){return !dead&&!!r.side;}
+    // De quoi il a l'air en ce moment : null hors demi-tour
+    function turningOf(a){return solid(a.rig)&&a.face*a.face<1?spin(a):null;}
+    // Les autres (renard, silhouette sans relief) : la largeur se resserre
+    function turnW(a){var f=a.face;return (f<0?-1:1)*(solid(a.rig)?1:Math.max(.44,Math.abs(f)));}
     function newPose(){return {yb:0,yh:0,ph:0,bx:0,by:0,br:0,bsx:1,bsy:1,hx:0,hy:0,hr:0,fx:0,fy:0,tr:0,wr:0,ws:0,cr:0,lid:-1,jump:0,gx:0,gy:0,gr:0,feet:[{x:0,y:0,r:0},{x:0,y:0,r:0},{x:0,y:0,r:0},{x:0,y:0,r:0}]};}
     function resetPose(p){
         p.bx=p.by=p.br=p.hx=p.hy=p.hr=p.fx=p.fy=p.tr=p.wr=p.ws=p.cr=p.jump=p.gx=p.gy=p.gr=p.yb=p.yh=p.ph=0;p.bsx=p.bsy=1;p.lid=-1;
@@ -267,6 +326,12 @@ var Puppet=(function(){
         },
         // Renard à l'affût : ventre bas, tête en avant, bout de la queue nerveux
         stalk:function(p,t,w){p.by+=w*15;p.bsy-=w*.03;p.br+=w*.03;p.hy+=w*22;p.hx+=w*13;p.hr+=w*.04;p.tr-=w*(.2+.07*Math.sin(t*4.2));lidTo(p,-.5,w);},
+        // Chasseur : bras levé, canon vers le ciel, il surveille le terrain
+        aim:function(p,t,w){
+            p.wr+=w*(.86+.02*Math.sin(t*2.3));p.gr+=w*(-.02+.015*Math.sin(t*1.9));p.br-=w*.05;p.bx-=w*4;p.by+=w*6;p.hr-=w*.05;p.hy-=w*3;p.yb+=w*.1;
+        },
+        // …ou l'arme prête, en travers, genoux fléchis
+        guard:function(p,t,w){p.wr+=w*(.26+.02*Math.sin(t*2));p.gr+=w*(-.42+.02*Math.sin(t*1.7));p.by+=w*9;p.br+=w*.04;p.hx+=w*4;},
         scared:function(p,t,w){p.bx+=w*1.6*Math.sin(t*61);p.br-=w*(.035-.005*Math.sin(t*47));p.by+=w*13;p.hy+=w*8;p.wr+=w*(.05+.04*Math.sin(t*40));p.tr+=w*(.12+.03*Math.sin(t*50));}
     };
 
@@ -320,6 +385,27 @@ var Puppet=(function(){
             for(var i=0;i<4;i++){var fr=i%2;p.feet[i].x+=j*(fr?24:-24);p.feet[i].y-=j*(fr?12:2);p.feet[i].r+=j*(fr?-.3:.6);}
         }},
         startle:{d:.5,f:function(p,u){var j=Math.sin(clamp((u-.12)/.7,0,1)*Math.PI),c=ss(0,.1,u)*(1-ss(.12,.3,u));p.jump+=44*j;p.by+=9*c;p.hr-=.16*j;p.hy-=8*j;p.br-=.07*j;p.tr+=.35*j;}},
+        // Chasseur : coup de semonce (recul encaissé par le bras, puis tout le corps), freinage après la course, guet, joie
+        shot:{d:.95,f:function(p,u,s){
+            var k=ss(.03,.1,u)*(1-ss(.14,.6,u)),b=ss(.05,.17,u)*(1-ss(.2,.8,u)),z=Math.sin(s*30)*b;
+            p.wr-=.3*k;p.gr-=.24*k-.05*z;p.by+=17*b;p.bx-=9*b;p.br-=.1*b;p.bsy-=.03*b;p.hr-=.1*k-.07*b;p.hy+=8*b;p.yb-=.12*b;lidTo(p,.8,ss(0,.04,u)*(1-ss(.18,.34,u)));
+        }},
+        skid:{d:.8,f:function(p,u){
+            var e=ss(0,.16,u)*(1-ss(.42,.95,u)),b=ss(.45,.65,u)*(1-ss(.7,1,u));
+            p.br-=.2*e-.05*b;p.bx-=16*e;p.by+=15*e+7*b;p.hr+=.12*e;p.wr+=.14*e;p.gr-=.04*e;
+            p.feet[0].x+=30*e;p.feet[0].r-=.22*e;p.feet[1].x+=14*e;
+        }},
+        scan:{d:2.6,f:function(p,u,s,a){
+            var e=hold(u,.12,.88),q=a.gSide*(ss(.1,.26,u)-2*ss(.42,.62,u)+ss(.82,.95,u));
+            p.yh+=(q>0?.17:.34)*q;p.yb+=.13*q;p.hx+=7*q;p.fx+=7*q;p.hr+=.035*q;p.br+=.03*q;p.by+=5*e;p.hy-=4*e;p.ph-=.06*e;
+        }},
+        cheer:{d:2.1,f:function(p,u,s){
+            var e=hold(u,.14,.8),o=.5-.5*Math.cos(clamp((u-.14)/.62,0,1)*TAU*2);
+            p.wr+=(.5+.5*o)*e;p.gr-=(.12+.12*o)*e;p.jump+=16*o*e;p.by-=6*o*e;p.bsy+=.02*o*e;p.hr-=.07*o*e;p.hy-=5*o*e;p.br-=.03*e;
+            for(var i=0;i<2;i++){p.feet[i].r+=.22*o*e;p.feet[i].y-=5*o*e;}
+            lidTo(p,.7,e*o*.6);
+        }},
+        nod:{d:1.3,f:function(p,u){var o=Math.pow(Math.sin(clamp(u,0,1)*TAU),2)*(1-.35*u);p.hr+=.13*o;p.hy+=9*o;p.ph+=.14*o;p.br+=.03*o;lidTo(p,.7,o*.8);}},
         // Météo : il frissonne, éternue, lève le nez vers le ciel
         shiver:{d:1.9,f:function(p,u,s){var e=hold(u,.15,.75),o=Math.sin(s*TAU*13);p.bx+=1.9*o*e;p.br+=.008*o*e;p.by+=9*e;p.bsx+=.04*e;p.bsy-=.02*e;p.hy+=11*e;p.hx-=4*e;p.hr+=.05*e+.012*Math.sin(s*TAU*13-1)*e;p.wr+=.09*e;p.tr-=.1*e;lidTo(p,-.1,e);}},
         sneeze:{d:1.7,f:function(p,u,s){
@@ -347,24 +433,31 @@ var Puppet=(function(){
         var ph=a.phase,c=ph*TAU,S=a.stepLen/r.u,i,L=r.legs.length;
         if(r.kind==='quad'){
             // Trot : pattes en diagonale. Galop : les arrière poussent ensemble, vol étendu, les avant reçoivent.
-            var g=ss(4,7.5,a.speed/(r.stride*1.9)),e=1-g,trot=[0,.5,.5,0],gal=[0,.52,.1,.6];
-            for(i=0;i<L;i++)stepFoot(p.feet[i],ph+trot[i]*e+gal[i]*g+(i%2?.06*e:0),S*(1+.2*g),20+8*g,.45-.1*g,w,0,.3);
-            var fly=Math.cos(c-.42*TAU),nose=-Math.sin(c-.05*TAU); // fly : 1 en pleine extension ; nose : <0 museau levé
-            p.by+=w*(5-10*e*Math.abs(Math.sin(c)));p.jump+=w*g*30*Math.pow(.5+.5*fly,1.5);
-            p.br+=w*(e*.05*Math.sin(2*c+.6)+g*.13*nose);p.bsx+=w*g*.05*fly;p.bsy-=w*g*.03*fly;
-            p.hr-=w*(e*.045*Math.sin(2*c+.2)+g*.07*nose);p.hy+=w*(e*4*Math.sin(2*c)+g*7);p.hx+=w*g*5*fly;
-            p.tr+=w*(-.25-.12*g+e*.12*Math.sin(2*c-.8)+g*.2*Math.sin(c-.3*TAU));
+            var g=ss(4,7.5,a.speed/(r.stride*1.9)),e=1-g,z=ss(8,14,a.speed/(r.stride*1.9)),trot=[0,.5,.5,0],gal=[0,.52,.1,.6];
+            for(i=0;i<L;i++)stepFoot(p.feet[i],ph+trot[i]*e+gal[i]*g+(i%2?.06*e:0),S*(1+.2*g),20+8*g+(i%2?26:4)*z,.45-.1*g-.05*z,w,z*(i%2?6:9)*Math.cos(c-.42*TAU),.3-.1*z);
+            var fly=Math.cos(c-.42*TAU),nose=-Math.sin(c-.05*TAU); // fly : 1 en pleine extension ; nose : <0 museau levé ; z : ventre à terre, à toute allure
+            p.by+=w*(5-10*e*Math.abs(Math.sin(c)));p.jump+=w*g*(30+34*z)*Math.pow(.5+.5*fly,1.5);
+            p.br+=w*(e*.05*Math.sin(2*c+.6)+g*(.13+.08*z)*nose);p.bsx+=w*g*(.05+.06*z)*fly;p.bsy-=w*g*(.03+.03*z)*fly;
+            p.hr-=w*(e*.045*Math.sin(2*c+.2)+g*.07*nose);p.hy+=w*(e*4*Math.sin(2*c)+g*7+z*(9-7*fly));p.hx+=w*(g*5*fly+z*(8+6*fly));
+            p.tr+=w*(-.25-.12*g-.22*z+e*.12*Math.sin(2*c-.8)+g*.2*Math.sin(c-.3*TAU));
             return;
         }
         var mid=0;for(i=0;i<L;i++)mid+=r.legs[i].a[0]/L;
         var human=r.kind==='biped';
-        for(i=0;i<L;i++)stepFoot(p.feet[i],ph+i*.5,S,human?14:26,.6,w,(mid-r.legs[i].a[0])/r.u*(human?.12:.3),human?.2:.3);
+        var R=a.run||0;
+        for(i=0;i<L;i++)stepFoot(p.feet[i],ph+i*.5,S,human?14+44*R:26,.6-.2*R,w,(mid-r.legs[i].a[0])/r.u*(human?.12+.5*R:.3),human?.2+.35*R:.3);
         var small=r.stride<80?1.7:1; // le poussin se dandine davantage
         p.by+=w*(6+4.5*Math.cos(2*c));
         p.br+=w*((human?.015:.04)+.02*small*Math.sin(c));
         p.bx+=w*4*small*Math.sin(c);
         p.tr+=w*.05*Math.sin(2*c+1);p.wr+=w*.04*Math.sin(2*c);
-        if(human){p.hr-=w*.012*Math.sin(c);p.gx=w*3*Math.sin(c);p.gy=w*(-16+4*Math.cos(2*c));p.gr=w*.03*Math.sin(c);return;}
+        if(human){
+            p.hr-=w*(.012*Math.sin(c)+.08*R);
+            if(R){p.br+=w*R*(.15+.03*Math.sin(2*c));p.by-=w*R*5;p.jump+=w*R*16*Math.pow(Math.abs(Math.sin(c+.35)),1.5);p.yb+=w*R*.1*Math.sin(c);}
+            // le fusil quitte le sol ; en courant il le tient canon vers l'arrière et son bras bat la mesure
+            if(r.gun){p.wr+=w*(.16+.05*Math.cos(2*c)+R*(.05+.15*Math.sin(c)));p.gr+=w*(-.06+.03*Math.sin(c)-R*(.5-.08*Math.sin(c)));}
+            return;
+        }
         // Démarche d'oiseau : la tête reste sur place pendant que le corps avance, puis se projette
         var q=fract(2*ph+.12),b=q<.66?1-2*q/.66:-1+2*ss(.66,1,q);
         p.hx+=w*12*b;p.hy-=w*2.5*b;p.hr+=w*.03*(b-.3);
@@ -413,6 +506,12 @@ var Puppet=(function(){
             var r=this.rig,c=r&&r.beak,k=this.k||0;if(!c)return {x:0,y:0};
             return {x:(c[0]-r.w/2)*k*this.facing,y:(c[1]-r.h/2)*k};
         },
+        // Où est un point du dessin une fois le personnage en mouvement : fractions de la largeur et de la hauteur de l'image
+        at:function(x,y){
+            var r=this.rig,q;if(!r||!r.ready)return [x/(r?r.w:1),y/(r?r.h:1)];
+            solve(r,this.pose);turning=turningOf(this);q=place(r,this.pose,x,y);turning=null;
+            return [.5+(q[0]/r.w-.5)*turnW(this),(q[1]-this.pose.jump*r.u)/r.h];
+        },
         poke:function(){this.sp.squash.v+=2.1;this.blink=0;this.nextSac=0;},
         // Fait marcher l'élément du DOM el de x0 à x1 (px écran), puis appelle done
         stroll:function(el,x0,x1,speed,done){
@@ -424,6 +523,7 @@ var Puppet=(function(){
             var m=this.mover,left=Math.abs(m.to-m.x),dir=m.to<m.x?-1:1;
             // accélère au départ, ralentit à l'approche
             var want=Math.min(m.max,Math.sqrt(2*m.max*1.6*left)+4);
+            if(this.face!==this.facing)want*=Math.max(.1,this.face*dir); // il se tourne d'abord
             m.v+=clamp(want-m.v,-m.max*4*dt,m.max*2.6*dt);
             var d=Math.min(left,m.v*dt);m.x+=dir*d;
             m.el.style.transform='translateX('+m.x.toFixed(2)+'px)';
@@ -460,9 +560,10 @@ var Puppet=(function(){
             // Vitesse mesurée sur la distance réellement parcourue : les pattes ne patinent pas
             var v=this.dist/Math.max(dt,.001);this.speed+=(v-this.speed)*(1-Math.exp(-dt*14));
             var nominal=r.stride*1.9;
-            this.stepLen=r.stride*clamp(Math.sqrt(this.speed/nominal),.55,1.35);
+            this.run=r.kind==='biped'?ss(2.2,3.4,this.speed/nominal):0; // au pas de course : la foulée s'allonge, un pied quitte le sol avant que l'autre se pose
+            this.stepLen=r.stride*clamp(Math.sqrt(this.speed/nominal),.55,1.35+.75*this.run+(r.kind==='quad'?.32*ss(8,14,this.speed/nominal):0));
             // Au galop, la foulée s'allonge au lieu de s'accélérer sans fin
-            this.phase=fract(this.phase+(r.kind==='quad'?Math.min(this.dist*.45/this.stepLen,dt*3.3*this.tempo):this.dist*.6/this.stepLen));
+            this.phase=fract(this.phase+(r.kind==='quad'?Math.min(this.dist*.45/this.stepLen,dt*3.3*this.tempo):this.dist*(.6-.2*this.run)/this.stepLen));
             this.dist=0;
             this.walkW+=((this.speed>nominal*.05?1:0)-this.walkW)*(1-Math.exp(-dt*9));
 
@@ -528,7 +629,18 @@ var Puppet=(function(){
             if(this.talkT>0){this.talkT-=dt;var te=ss(0,.25,this.talkT);p.hr+=.05*te*Math.sin(t*15);p.hy-=3*te*Math.abs(Math.sin(t*15));}
 
             // Demi-tour : pivote rapidement avec un petit pas
-            if(this.face!==this.facing){this.face+=clamp(this.facing-this.face,-dt*9,dt*9);var tn=1-this.face*this.face;p.by-=7*tn;p.br+=.03*tn;p.yb-=.55*tn;p.yh-=.25*tn;}
+            if(this.face!==this.facing){
+                var vol=solid(r),rate=dt*(vol?(r.kind==='quad'?7:r.kind==='biped'?3.7:4.6):9),was=this.face<0;this.face+=clamp(this.facing-this.face,-rate,rate);
+                if((this.face<0)!==was)this.tears.forEach(function(d){if(d.free)d.X=r.w-d.X;}); // une larme déjà tombée reste où elle est
+                var tn=1-this.face*this.face;
+                if(vol){
+                    // vu de face, ce qui penchait vers l'avant ne penche plus d'aucun côté
+                    var flat=1-spin(this).h;['bx','br','hx','hr','fx','yb','yh','tr','gr'].forEach(function(q){p[q]*=flat;});p.feet.forEach(function(f){f.x*=flat;f.r*=flat;});
+                    // deux petits pas sur place : une patte puis l'autre
+                    var go=this.face*this.facing,up=Math.sin(Math.PI*clamp(go<0?go+1:go,0,1)),n=go<0?0:1;
+                    p.feet[n].y-=17*up;p.feet[n].r+=.12*up;p.by-=5*tn;p.bsy+=.012*tn;p.br+=(n?-1:1)*.028*up;p.tr+=.1*tn;p.hy-=3*tn;p.wr+=.07*tn;
+                }else{p.by-=7*tn;p.br+=.03*tn;p.yb-=.55*tn;p.yh-=.25*tn;}
+            }
 
             // Rebond au toucher
             var q=sp.squash.step(0,dt);p.bsy-=q*.9;p.bsx+=q*.7;p.by+=q*50;
@@ -552,14 +664,14 @@ var Puppet=(function(){
     // ═══════════════════════════════════════════════════════
     //  RENDU WEBGL (un seul contexte, partagé)
     // ═══════════════════════════════════════════════════════
-    var VS='attribute vec2 a_p;attribute vec4 a_i;attribute vec4 a_w;attribute vec4 a_x;'+
+    var VS='attribute vec2 a_p;attribute vec4 a_i;attribute vec4 a_w;attribute vec4 a_x;attribute vec2 a_d;uniform vec2 u_w;'+
         'uniform vec3 u_b['+(NB*2)+'];uniform vec4 u_r;uniform vec2 u_f;uniform vec4 u_v;uniform vec3 u_y;uniform vec2 u_o;varying vec2 v_p;varying vec3 v_a;'+
         'vec2 sk(float i,vec3 p){int k=int(i+.5)*2;return vec2(dot(u_b[k],p),dot(u_b[k+1],p));}'+
         'vec2 all(vec3 p){return sk(a_i.x,p)*a_w.x+sk(a_i.y,p)*a_w.y+sk(a_i.z,p)*a_w.z+sk(a_i.w,p)*a_w.w;}'+
         // le dessin a une épaisseur (a_x.z) : en pivotant, ce qui est devant se déplace plus que le bord
         'void main(){v_p=a_p;float s=u_v.y-a_p.y*u_v.z+a_p.x*.012,h=a_x.w,g=u_y.x+u_y.y*h;'+
         'vec2 p=a_p+u_f*a_x.x+vec2(sin(s)+u_v.w,cos(s*.8)*.45)*u_v.x*a_x.y;'+
-        'p.x+=a_x.z*g-(p.x-mix(u_o.x,u_o.y,h))*g*g*.5;p.y+=a_x.z*u_y.z*h;'+
+        'p.x+=a_x.z*g-(p.x-mix(u_o.x,u_o.y,h))*g*g*.5;p.y+=a_x.z*u_y.z*h;float T=mix(u_w.x,u_w.y,h);p+=a_d*T;g-=.6*T;'+
         'vec2 q=all(vec3(p,1.));v_a=vec3(normalize(all(vec3(1.,0.,0.))+vec2(1e-4,0.)),g);'+
         'gl_Position=vec4(q*u_r.xy+u_r.zw,0.,1.);}';
     // Le visage se joue ici, sur l'unique dessin du personnage. u_m = tristesse, de 0 à 1.
@@ -626,8 +738,8 @@ var Puppet=(function(){
         var p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);
         if(!gl.getProgramParameter(p,gl.LINK_STATUS))return false;
         gl.useProgram(p);
-        ['u_y','u_o','u_q','u_k','u_L','u_S','u_A','u_G','u_R','u_Z','u_b','u_r','u_f','u_v','u_s','u_e0','u_e1','u_l','u_c','u_m','u_j','u_x','u_w0','u_w1','u_n'].forEach(function(n){U[n]=gl.getUniformLocation(p,n);});
-        ['a_p','a_i','a_w','a_x'].forEach(function(n){A[n]=gl.getAttribLocation(p,n);gl.enableVertexAttribArray(A[n]);});
+        ['u_y','u_o','u_q','u_k','u_L','u_S','u_A','u_G','u_R','u_Z','u_b','u_r','u_f','u_v','u_s','u_e0','u_e1','u_l','u_c','u_m','u_j','u_x','u_w0','u_w1','u_n','u_w'].forEach(function(n){U[n]=gl.getUniformLocation(p,n);});
+        ['a_p','a_i','a_w','a_x','a_d'].forEach(function(n){A[n]=gl.getAttribLocation(p,n);gl.enableVertexAttribArray(A[n]);});
         gl.uniform1i(U.u_t=gl.getUniformLocation(p,'u_t'),0);gl.uniform1i(U.u_q,1);
         gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.clearColor(0,0,0,0);
         return true;
@@ -654,6 +766,11 @@ var Puppet=(function(){
                 if(r.left){dx.translate(dw,0);dx.scale(-1,1);}dx.drawImage(r.rel,0,0,dw,dh);
                 px=dx.getImageData(0,0,dw,dh).data;r.deep={w:dw,h:dh,v:new Uint8Array(dw*dh)};
                 for(q=0;q<dw*dh;q++)r.deep.v[q]=px[q*4+2];
+                if(r.legs.length&&r.face&&(r.tail||r.gun)){ // silhouette, pour la vue de face
+                    dx.clearRect(0,0,dw,dh);dx.drawImage(r.img,0,0,dw,dh);px=dx.getImageData(0,0,dw,dh).data;r.solid={w:dw,h:dh,v:new Uint8Array(dw*dh)};
+                    for(q=0;q<dw*dh;q++)r.solid.v[q]=px[q*4+3];
+                    profile(r);
+                }
             }
             var m=buildMesh(r),vb=gl.createBuffer(),ib=gl.createBuffer();
             gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,m.v,gl.STATIC_DRAW);
@@ -665,23 +782,25 @@ var Puppet=(function(){
     // Lumière du moment. Le jeu remplace Puppet.light par celle du ciel ; STUDIO sert hors du décor (écrans, menus).
     var STUDIO={dir:[-.42,-.62,.66],sun:[.6,.58,.54],sky:[.62,.64,.68],ground:[.5,.47,.43],rim:[.5,.55,.65],wet:0,snow:0,flash:0,wind:0,shade:[0,.2,.3]},light=STUDIO;
     // flat : silhouette noire et floue, pour l'ombre portée
-    function drawGL(a,flat){
+    // other : l'autre profil, fondu dans le premier au milieu d'un demi-tour
+    function drawGL(a,flat,other){
         var r=a.rig,p=a.pose,m=r.mesh,V=a.cell,u=r.u,up=V===r.view?p.jump*u:0,l=a.indoor?STUDIO:light;
         gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,r.bump||r.tex);
         gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,r.tex);
         gl.bindBuffer(gl.ARRAY_BUFFER,m.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);
-        gl.vertexAttribPointer(A.a_p,2,gl.FLOAT,false,56,0);gl.vertexAttribPointer(A.a_i,4,gl.FLOAT,false,56,8);
-        gl.vertexAttribPointer(A.a_w,4,gl.FLOAT,false,56,24);gl.vertexAttribPointer(A.a_x,4,gl.FLOAT,false,56,40);
-        solve(r,p);if(!flat){trackTears(a);trackDome(a);}gl.uniform3fv(U.u_b,B);
-        var f=turnW(a.face),hw=(V[2]-V[0])/2,hh=(V[3]-V[1])/2,gust=l.wind||0;
+        gl.vertexAttribPointer(A.a_p,2,gl.FLOAT,false,64,0);gl.vertexAttribPointer(A.a_i,4,gl.FLOAT,false,64,8);
+        gl.vertexAttribPointer(A.a_w,4,gl.FLOAT,false,64,24);gl.vertexAttribPointer(A.a_x,4,gl.FLOAT,false,64,40);gl.vertexAttribPointer(A.a_d,2,gl.FLOAT,false,64,56);
+        solve(r,p);if(!flat&&!other){trackTears(a);trackDome(a);}gl.uniform3fv(U.u_b,B);
+        var f=turnW(a)*(other?-1:1),dir=f<0?-1:1,T=turningOf(a),hw=(V[2]-V[0])/2,hh=(V[3]-V[1])/2,gust=l.wind||0;
+        gl.uniform2f(U.u_w,T?T.b:0,T?T.h:0);
         gl.uniform4f(U.u_r,f/hw,-1/hh,(r.w/2-V[0]-hw-f*r.w/2)/hw,(V[1]+hh+up)/hh);
         gl.uniform2f(U.u_f,p.fx*u*.55,p.fy*u*.55);
         gl.uniform3f(U.u_y,p.yb,p.yh,p.ph);gl.uniform2f(U.u_o,r.px,r.neck?r.neck[0]:r.px);
-        gl.uniform4f(U.u_v,r.kind==='ghost'?15:(2.6+3.4*Math.abs(gust))*u,a.wave,r.kind==='ghost'?.02:.03,gust*1.6*(a.face<0?-1:1));
+        gl.uniform4f(U.u_v,r.kind==='ghost'?15:(2.6+3.4*Math.abs(gust))*u,a.wave,r.kind==='ghost'?.02:.03,gust*1.6*dir);
         gl.uniform2f(U.u_s,r.w,r.h);
         gl.uniform4f(U.u_k,flat?1:0,r.bump?(r.left?-1:1):0,r.gy,1/((r.box[3]-r.box[1])*1.02));
         if(!flat&&r.bump){
-            gl.uniform4f(U.u_L,l.dir[0],l.dir[1],l.dir[2],a.face<0?-1:1);gl.uniform3fv(U.u_S,l.sun);gl.uniform3fv(U.u_A,l.sky);gl.uniform3fv(U.u_G,l.ground);gl.uniform3fv(U.u_R,l.rim);
+            gl.uniform4f(U.u_L,l.dir[0],l.dir[1],l.dir[2],dir);gl.uniform3fv(U.u_S,l.sun);gl.uniform3fv(U.u_A,l.sky);gl.uniform3fv(U.u_G,l.ground);gl.uniform3fv(U.u_R,l.rim);
             gl.uniform3f(U.u_Z,a.indoor?0:Math.max(l.wet,a.wet3d||0),l.snow*(a.frost===undefined?1:a.frost),l.flash);
         }
         var e=r.eyes,z=[-999,-999,1,1],e0=e[0]||z,e1=e[1]||z;
@@ -697,8 +816,11 @@ var Puppet=(function(){
     }
 
     // Où se trouve un point du dessin une fois le personnage en mouvement (mêmes os que le maillage)
+    var turning=null;
     function place(r,p,x,y){
-        var k=weights(r,x,y),q=0,X=0,Y=0,i,w;x+=p.fx*r.u*k.face;y+=p.fy*r.u*k.face;
+        var k=weights(r,x,y),q=0,X=0,Y=0,i,w;
+        if(turning){var d=front(r,x,y),T=turning.b+(turning.h-turning.b)*k.w[1][1];x+=d[0]*T;}
+        x+=p.fx*r.u*k.face;y+=p.fy*r.u*k.face;
         for(i=0;i<k.w.length;i++){w=k.w[i];if(w[1]>0){X+=w[1]*apX(w[0],x,y);Y+=w[1]*apY(w[0],x,y);q+=w[1];}}
         return [X/q,Y/q];
     }
@@ -709,7 +831,7 @@ var Puppet=(function(){
     }
     // À appeler juste après solve() : les os doivent être ceux de cet acteur
     function trackTears(a){
-        var r=a.rig,p=a.pose,i,e,d,c;a.wet=null;if(!r.jaw||(!a.mood&&!a.tears.length))return;
+        var r=a.rig,p=a.pose,i,e,d,c;a.wet=null;turning=turningOf(a);if(!r.jaw||(!a.mood&&!a.tears.length))return;
         if(a.mood>.3){a.wet=[[],[]];for(e=0;e<2;e++)for(i=0;i<6;i++)a.wet[e].push(cheek(r,p,e,i/5));}
         for(i=0;i<a.tears.length;i++){d=a.tears[i];if(d.step<2||(d.step===2&&!d.free)){c=cheek(r,p,d.e,d.q);d.X=c[0];d.Y=c[1];d.free=d.step===2;}}
     }
@@ -717,11 +839,12 @@ var Puppet=(function(){
     var DOMES={poussin:[262,165,185],petit_coq:[250,215,128],coq_ado:[264,208,142],coq_adulte:[266,160,152],coq_vieux:[284,196,146],chantal:[222,196,132]};
     function trackDome(a){
         var r=a.rig,d=DOMES[r.name];a.globe=null;if(!d||!a.helmet&&a.dome<=0)return;
-        var x=r.left?r.w-d[0]:d[0],c=place(r,a.pose,x,d[1]),q=place(r,a.pose,x,d[1]+d[2]*.9);a.globe=[c[0],c[1],d[2],Math.atan2(c[0]-q[0],q[1]-c[1]),q[0],q[1]];
+        var T=turningOf(a),w=T?T.h:0;turning=null;
+        var x=r.left?r.w-d[0]:d[0],c=place(r,a.pose,x,d[1]),q=place(r,a.pose,x,d[1]+d[2]*.9);a.globe=[c[0]+(r.w/2-c[0])*w,c[1],d[2],Math.atan2(c[0]-q[0],q[1]-c[1])*(1-w)]; // de face, il est bien au milieu
     }
     function drawDome(it){
         var a=it.a,r=a.rig,g=a.globe;if(!g)return;
-        var c=it.ctx,k=it.k,f=turnW(a.face),jump=a.pose.jump*r.u,R=g[2]*k,sx=Math.abs(f),v=a.dome,l=(a.indoor?STUDIO:light).land,b=l?clamp((l[0]+l[1]+l[2])/3,.45,1):1,h;
+        var c=it.ctx,k=it.k,f=turnW(a),jump=a.pose.jump*r.u,R=g[2]*k,sx=Math.abs(f),v=a.dome,l=(a.indoor?STUDIO:light).land,b=l?clamp((l[0]+l[1]+l[2])/3,.45,1):1,h;
         c.save();c.translate(it.x+(g[0]-r.w/2)*k*f,it.y+(g[1]-r.gy-jump)*k);c.rotate(g[3]*(f<0?-1:1));c.scale(.8+.2*sx,1);
         function col(q,w){return 'rgba('+Math.round(q[0]*b)+','+Math.round(q[1]*b)+','+Math.round(q[2]*b)+','+(w===undefined?1:w)+')';}
         // collier
@@ -729,8 +852,9 @@ var Puppet=(function(){
         c.beginPath();c.ellipse(0,R*.82,R*.62,R*.19,0,.12,Math.PI-.12);c.strokeStyle=col([232,236,246]);c.lineWidth=R*.13;c.stroke();
         c.beginPath();c.ellipse(0,R*.845,R*.62,R*.19,0,.5,Math.PI-.5);c.strokeStyle=col([240,112,52]);c.lineWidth=R*.045;c.stroke();
         // antenne et son voyant
+        c.save();c.scale(f<0?-1:1,1);var tn=turningOf(a);if(tn)c.globalAlpha*=1-tn.b;
         c.beginPath();c.moveTo(-R*.63,R*.8);c.lineTo(-R*.98,R*.26);c.strokeStyle=col([170,176,196]);c.lineWidth=R*.04;c.stroke();
-        c.fillStyle=a.t%1.6<.8?'#ff5a4a':'#8c2b2b';c.beginPath();c.arc(-R*.98,R*.24,R*.065,0,TAU);c.fill();
+        c.fillStyle=a.t%1.6<.8?'#ff5a4a':'#8c2b2b';c.beginPath();c.arc(-R*.98,R*.24,R*.065,0,TAU);c.fill();c.restore();
         if(v>.01){
             c.globalAlpha=v*v;h=R*(.9+.1*v);
             var q=c.createRadialGradient(-h*.12,-h*.16,h*.35,0,0,h);q.addColorStop(0,'rgba(200,232,255,.03)');q.addColorStop(.72,'rgba(190,226,255,.1)');q.addColorStop(.93,'rgba(206,236,255,.34)');q.addColorStop(1,'rgba(240,250,255,.62)');
@@ -744,7 +868,7 @@ var Puppet=(function(){
         c.restore();
     }
     function drawTears(it){
-        var a=it.a,r=a.rig,c=it.ctx,k=it.k,f=turnW(a.face),jump=a.pose.jump*r.u,i,e,d;
+        var a=it.a,r=a.rig,c=it.ctx,k=it.k,f=turnW(a),jump=a.pose.jump*r.u,i,e,d;
         if(!r.jaw||(!a.wet&&!a.tears.length))return;
         // assez grosses pour se voir même sur le petit poussin
         var R=Math.max(8*r.u,1.9/(a.k||k))*(r.w>600?1.2:1)*k;
@@ -819,7 +943,7 @@ var Puppet=(function(){
     var blob=null;
     function shadow(ctx,a,x,y,k,from,it){
         var r=a.rig;if(!r.legs.length)return;
-        var s=1-clamp(a.pose.jump/170,0,.6),w=(r.box[2]-r.box[0])*.33*k*s,f=turnW(a.face);
+        var s=1-clamp(a.pose.jump/170,0,.6),w=(r.box[2]-r.box[0])*.33*k*s,f=turnW(a)*(solid(r)?Math.sin(a.face*a.face*Math.PI/2):1);
         var mid=0;for(var i=0;i<r.legs.length;i++)mid+=(r.legs[i].a[0]+14)/r.legs.length;
         if(!blob){ // tache floue dessinée une seule fois
             blob=document.createElement('canvas');blob.width=128;blob.height=32;
@@ -849,6 +973,7 @@ var Puppet=(function(){
         var h=(b[3]-b[1])*.95,lean=clamp(Math.max(0,p.br)+Math.max(0,p.hr),0,1.3),back=clamp(Math.max(0,-p.br)+Math.max(0,-p.hr),0,1.3),slim=Math.abs(p.bx)+Math.abs(p.hx);
         var x0=b[0]-(r.kind==='quad'?125:45)*u-h*.6*Math.sin(back)-Math.abs(p.bx)*u,x1=b[2]+(55+slim)*u+h*Math.sin(Math.min(1.57,lean)),y0=b[1]-(r.kind==='quad'?65:75)*u,y1=b[3]+22*u;
         x0=Math.max(V[0],x0);x1=Math.min(V[2],x1);
+        if(turningOf(a))return [Math.min(x0,r.w-x1),y0,Math.max(x1,r.w-x0),y1]; // en plein demi-tour : la place des deux profils
         return a.face<0?[r.w-x1,y0,r.w-x0,y1]:[x0,y0,x1,y1];
     }
     // Appareil lent : à plusieurs, on dessine moins fin plutôt que de saccader
@@ -861,7 +986,7 @@ var Puppet=(function(){
     // Range les dessins par étagères, du plus haut au plus bas, dans une surface à peu près carrée
     function pack(batch,area){
         var W=0,H=0,x=0,y=0,row=0,i,it,o=[];
-        for(i=0;i<batch.length;i++){it=batch[i];o.push(it);W=Math.max(W,it.gw);if(it.sw)o.push(it.cast={gw:it.sw,gh:it.sh});}
+        for(i=0;i<batch.length;i++){it=batch[i];o.push(it);W=Math.max(W,it.gw);if(it.sw)o.push(it.cast={gw:it.sw,gh:it.sh});if(it.mix>0)o.push(it.twin={gw:it.gw,gh:it.gh});}
         o.sort(function(a,b){return b.gh-a.gh;});
         W=Math.max(W,Math.ceil(Math.sqrt(area)*1.1/64)*64);
         for(i=0;i<o.length;i++){
@@ -878,12 +1003,14 @@ var Puppet=(function(){
             if(!batch.length)return;
             pack(batch,area);
             gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT);
-            for(i=0;i<batch.length;i++){it=batch[i];gl.viewport(it.gx,cv.height-it.gy-it.gh,it.gw,it.gh);drawGL(it.a);if(it.sw){gl.viewport(it.sx,cv.height-it.sy-it.sh,it.sw,it.sh);drawGL(it.a,true);}}
+            for(i=0;i<batch.length;i++){it=batch[i];gl.viewport(it.gx,cv.height-it.gy-it.gh,it.gw,it.gh);drawGL(it.a);if(it.mix>0){gl.viewport(it.twin.gx,cv.height-it.twin.gy-it.gh,it.gw,it.gh);drawGL(it.a,false,true);}if(it.sw){gl.viewport(it.sx,cv.height-it.sy-it.sh,it.sw,it.sh);drawGL(it.a,true);}}
             var from=snapshot(batch.length+1);
             for(i=0;i<batch.length;i++){ // dans l'ordre reçu : les plus proches par-dessus
                 it=batch[i];r=it.a.rig;V=it.a.cell;
                 shadow(it.ctx,it.a,it.x,it.y,it.k,from,it);
-                it.ctx.drawImage(from,it.gx,it.gy,it.gw,it.gh,it.x+(V[0]-r.w/2)*it.k,it.y+(V[1]-r.gy-(V===r.view?0:it.a.pose.jump*r.u))*it.k,(V[2]-V[0])*it.k,(V[3]-V[1])*it.k);
+                var X=it.x+(V[0]-r.w/2)*it.k,Y=it.y+(V[1]-r.gy-(V===r.view?0:it.a.pose.jump*r.u))*it.k;
+                it.ctx.drawImage(from,it.gx,it.gy,it.gw,it.gh,X,Y,(V[2]-V[0])*it.k,(V[3]-V[1])*it.k);
+                if(it.mix>0){it.ctx.save();it.ctx.globalAlpha*=it.mix;it.ctx.drawImage(from,it.twin.gx,it.twin.gy,it.gw,it.gh,X,Y,(V[2]-V[0])*it.k,(V[3]-V[1])*it.k);it.ctx.restore();}
                 drawTears(it);drawDome(it);
             }
             batch=[];area=0;
@@ -891,13 +1018,13 @@ var Puppet=(function(){
         for(var n=0;n<list.length;n++){
             it=list[n];r=it.a.rig;if(!r||!r.ready)continue;
             if(use&&upload(r)){
-                V=it.a.cell=cell(it.a);var s=(it.res||it.k)*(list.length>3?fine:1);it.gw=Math.ceil((V[2]-V[0])*s);it.gh=Math.ceil((V[3]-V[1])*s);
+                var tn=turningOf(it.a);it.mix=tn?tn.mix:0;V=it.a.cell=cell(it.a);var s=(it.res||it.k)*(list.length>3?fine:1);it.gw=Math.ceil((V[2]-V[0])*s);it.gh=Math.ceil((V[3]-V[1])*s);
                 var c3=r.legs.length&&(it.a.indoor?STUDIO:light).shade[2]>.02?Math.min(1,90/it.gh):0;it.sw=c3?Math.ceil(it.gw*c3):0;it.sh=Math.ceil(it.gh*c3);
                 if(area&&area+it.gw*it.gh>2e6)flush();
-                area+=it.gw*it.gh;batch.push(it);
+                area+=it.gw*it.gh*(it.mix>0?2:1);batch.push(it);
             }else{ // sans WebGL : l'image entière, mais avec le même balancement
                 var p=it.a.pose,c=it.ctx;shadow(c,it.a,it.x,it.y,it.k);
-                c.save();c.translate(it.x+(r.px-r.w/2)*it.k*it.a.face,it.y+(r.py-r.gy+p.by-p.jump)*it.k);c.scale(turnW(it.a.face)*it.k*p.bsx,it.k*p.bsy);c.rotate(p.br+p.hr*.25);if(r.left)c.scale(-1,1);c.drawImage(r.img,r.left?r.px-r.w:-r.px,-r.py);
+                c.save();c.translate(it.x+(r.px-r.w/2)*it.k*it.a.face,it.y+(r.py-r.gy+p.by-p.jump)*it.k);c.scale(turnW(it.a)*it.k*p.bsx,it.k*p.bsy);c.rotate(p.br+p.hr*.25);if(r.left)c.scale(-1,1);c.drawImage(r.img,r.left?r.px-r.w:-r.px,-r.py);
                 if(it.a.mood&&r.jaw){c.globalAlpha=it.a.mood;c.drawImage(sadFace(r),-r.px,-r.py);}
                 c.restore();solve(r,p);trackTears(it.a);trackDome(it.a);drawTears(it);drawDome(it);
             }
