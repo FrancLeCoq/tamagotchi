@@ -22,7 +22,7 @@ var Features = {
     // ═══════════════════════════════════════════════════════
     EVENTS:[
         {
-            id:'renard', emoji:'🦊', titreKey:'ev_fox_title',
+            id:'renard', earth:true, emoji:'🦊', titreKey:'ev_fox_title',
             intro:10, // 10s d'animation renards + sirène
             texteKey:'ev_fox_text',
             choix:[
@@ -70,13 +70,22 @@ var Features = {
                 {labelKey:'ev_friend_c1', effet:function(p){p.amour=Engine.cl((p.amour||0)+40);Features._runHearts();return I18n.t('ev_friend_r1');}},
                 {labelKey:'ev_friend_c2', effet:function(p){p.coins=(p.coins||0)+50;Features._runEggCoins();return I18n.t('ev_friend_r2');}}
             ]
+        },
+        {
+            id:'martiens', mars:true, emoji:'👽', titreKey:'ev_mar_title',
+            intro:10, // la soucoupe se pose, un petit Martien descend (js/mars.js)
+            texteKey:'ev_mar_text',
+            choix:[
+                {labelKey:'ev_mar_c1', effet:function(p){Mars.gift(p);return I18n.t('ev_mar_r1');}},
+                {labelKey:'ev_mar_c2', effet:function(p){Mars.dance(p);return I18n.t('ev_mar_r2');}}
+            ]
         }
     ],
 
     EVENT_INTERVAL: 3*60*1000, // ~3 min réelles entre événements possibles
     EVENT_CHANCE: 0.35,
 
-    EVENT_QUOTA:{renard:1,tempete:2,malade:1,ami:2},
+    EVENT_QUOTA:{renard:1,tempete:2,malade:1,ami:2,martiens:3},
     // Part de la cagnotte prise par le chasseur ; l'épouvantail du jardin fait la moitié du travail
     foxTax:function(){return Garden.has('epouvantail')?5:10;},
 
@@ -94,11 +103,13 @@ var Features = {
         f.lastEventAt=Date.now();
         if(Math.random()>this.EVENT_CHANCE)return;
         // Recurrence par statut (stade)
-        if(f.eventStage!==pet.stade){f.eventStage=pet.stade;f.eventDone={};}
+        var life=Weather.mars()?'mars '+new Date().toDateString():pet.stade; // sur Mars, les visites reprennent chaque jour
+        if(f.eventStage!==life){f.eventStage=life;f.eventDone={};}
         if(!f.eventDone)f.eventDone={};
         // Événements encore disponibles pour ce stade
         var self=this;
         var avail=this.EVENTS.filter(function(e){
+            if(Weather.mars()?e.earth:e.mars)return false;
             var quota=self.EVENT_QUOTA[e.id]||1;
             return (f.eventDone[e.id]||0)<quota;
         });
@@ -147,7 +158,7 @@ var Features = {
         this._spawnTornadoes(scene,8,10000);
         // Pluie TRÈS forte + son (garantie)
         if(typeof Weather!=='undefined'&&Weather._forceRain)Weather._forceRain(true);
-        try{if(typeof App!=='undefined'&&App._rainAudio){App._rainAudio.currentTime=0;App._rainAudio.play();}}catch(e){}
+        if(!Weather.mars())try{if(typeof App!=='undefined'&&App._rainAudio){App._rainAudio.currentTime=0;App._rainAudio.play();}}catch(e){} // sur Mars, c'est le vent qui rugit
     },
     _animVirus:function(scene){
         if(!scene)return;
@@ -180,6 +191,7 @@ var Features = {
         ch.id='evt-chantal';ch.className='evt-chantal';
         // À DROITE de l'écran, position basse
         ch.style.cssText='position:absolute;right:3%;bottom:-5%;width:150px;z-index:14;pointer-events:none';
+        ch.actor.helmet=Weather.mars();
         ch.actor.face=-1; // elle arrive par la droite, tournée vers Francis
         scene.appendChild(ch);
         ch.actor.stroll(ch,190,0,W*.22,function(){
@@ -391,7 +403,7 @@ var Features = {
         this._startEventIntro(ev);
         var introSec=ev.intro||5;
         // Compte à rebours rose pour l'événement Ami (Chantal)
-        var cdColor=(ev.id==='ami')?'pink':null;
+        var cdColor=(ev.id==='ami'||ev.id==='martiens')?'pink':null;
         this._sceneCountdown(introSec,'',function(){
             self._stopEventIntro(ev);
             // Phase 2 : modale de choix
@@ -405,6 +417,7 @@ var Features = {
         else if(ev.id==='tempete')this._animTempete(document.getElementById('scene'));
         else if(ev.id==='malade')this._animVirus(document.getElementById('scene'));
         else if(ev.id==='ami')this._showChantal();
+        else if(ev.id==='martiens')Mars.visit();
         // Francis réagit : il tremble devant les renards et la tempête, il est patraque avec le virus
         if(typeof Renderer!=='undefined'){
             if(ev.id==='renard'||ev.id==='tempete')Renderer.setEventMood('scared');
@@ -605,8 +618,8 @@ var Features = {
         var raining=Weather._isRaining?Weather._isRaining():false;
         var bri=Weather.getBri?Weather.getBri():1;
         var f=this.ensure(pet);
-        if(raining){
-            // Pluie : humeur et hygiène baissent un peu plus vite
+        if(raining||Weather.isDusty()){
+            // Pluie, ou tempête de sable sur Mars : humeur et hygiène baissent un peu plus vite
             pet.bonheur=Engine.cl(pet.bonheur-0.15);
             pet.hygiene=Engine.cl(pet.hygiene-0.1);
             f.weatherBuff='rain';
@@ -625,6 +638,14 @@ var Features = {
         var raining=Weather._isRaining?Weather._isRaining():false;
         var bri=Weather.getBri?Weather.getBri():1;
         var sky=(typeof World!=='undefined'&&World.on)?Weather.now:null;
+        if(Weather.mars()){
+            var h=Weather.getHour();
+            if(Weather.isDusty()||sky&&sky.dust>.4)return I18n.t('w_dust');
+            if(sky&&sky.aurora>.4)return I18n.t('w_aurora');
+            if(h>=18.3&&h<20.3)return I18n.t('w_blue');
+            if(h>=4.6&&h<8)return I18n.t('w_frost');
+            return I18n.t(bri>.8?(sky&&sky.wind>.72?'w_wind':'w_sun'):(bri<.3?'w_night':'w_mild'));
+        }
         if(sky&&sky.storm>.4)return I18n.t('w_storm');
         if(raining)return I18n.t('w_rain');
         if(sky){
