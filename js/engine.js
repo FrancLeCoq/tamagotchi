@@ -65,7 +65,15 @@ const Engine = {
         try{if(tg){tg.ready();tg.expand();}}catch(e){}
         var initData=(tg&&tg.initData)?tg.initData:'';
         if(!initData){
-            // Pas d'initData : le jeu n'est pas lancé via la Mini App Telegram → pas de détection possible
+            // Pas d'initData : le jeu n'est pas lancé via la Mini App Telegram → pas de détection possible,
+            // sauf sur le site web, où le wallet connecté est déjà vérifié et noté dans flc_holder.
+            try{
+                if(localStorage.getItem('flc_holder')==='true'){
+                    this._franc.hasFranc=true;this._franc.walletLinked=true;
+                    this._franc.reason=localStorage.getItem('flc_reason')||'solana';
+                    this._franc.balance=Number(localStorage.getItem('flc_balance'))||0;
+                }
+            }catch(e){}
             this._franc.checked=true;
             if(cb)cb(this._franc);
             return;
