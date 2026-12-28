@@ -83,8 +83,8 @@ html,body{width:100%;height:100%;overflow:hidden;font-family:-apple-system,syste
 .mood-emoji.hidden{opacity:0;pointer-events:none}
 @keyframes moodFloat{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-10px) scale(1.06)}}
 .emotion-bubble{position:absolute;top:-30px;left:50%;transform:translateX(-50%);font-size:24px;animation:pop .6s ease;pointer-events:none}
-.speech-bubble{position:absolute;bottom:30%;left:50%;transform:translateX(-50%);background:#fff;color:#333;padding:6px 12px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none;z-index:20;animation:fadeUp .4s;box-shadow:0 2px 10px rgba(0,0,0,.25);direction:ltr;max-width:80%}
-.speech-bubble::after{content:'';position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid #fff}
+.speech-bubble{position:absolute;bottom:30%;left:50%;transform:translateX(-50%);background:#fff;color:#333;padding:6px 12px;border-radius:12px;font-size:13px;line-height:1.35;font-weight:700;width:max-content;box-sizing:border-box;pointer-events:none;z-index:20;animation:fadeUp .4s;box-shadow:0 2px 10px rgba(0,0,0,.25);direction:ltr;max-width:min(250px,86%)}
+.speech-bubble::after{content:'';position:absolute;bottom:-5px;left:calc(50% + var(--pointe,0px));transform:translateX(-50%);border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid #fff}
 
 .scene-items{position:absolute;inset:0;pointer-events:none;z-index:7}.float-item{position:absolute;font-size:28px;animation:floatUp 1.5s ease-out forwards;pointer-events:none}
 .poop-container{position:absolute;inset:0;z-index:4;pointer-events:none}.poop{position:absolute;bottom:6%;font-size:22px;animation:popIn .4s;z-index:4}.pipi{position:absolute;bottom:4%;font-size:16px;z-index:4;opacity:.6}
@@ -858,3 +858,85 @@ body.bas.etroit .weather-banner{left:116px;max-width:calc(100% - 126px)}
 .guide-hand.up{animation-name:guideHandUp}
 @keyframes guideHand{to{transform:translateY(9px)}}
 @keyframes guideHandUp{to{transform:translateY(-9px)}}
+
+/* pas de mot tout seul sur la dernière ligne */
+.event-text,.event-title,.scene-notif,.speech-bubble,.mars-card p,.mars-card h2,.mission-text{text-wrap:balance}
+
+/* ═══ Mars : invitation, voyage, visiteurs ═══ */
+.mars-badge{top:110px;font-size:22px;animation:marsCall 1.8s ease-in-out infinite}
+.mars-badge.hidden{display:none}
+body.monde .mars-badge{top:138px}
+body.bas .mars-badge{top:58px}
+body.bas.monde .mars-badge{top:82px}
+@keyframes marsCall{50%{transform:scale(1.12);box-shadow:0 0 0 7px rgba(255,120,60,.3),0 5px 14px rgba(2,8,30,.4)}}
+#mars-screen{align-items:center;padding:14px;box-sizing:border-box}
+.mars-card{box-sizing:border-box;width:min(390px,100%);max-height:100%;overflow-y:auto;padding:0 20px;border-radius:28px;text-align:center;color:#fff;background:linear-gradient(180deg,#0b0a24,#2a1238 46%,#5a2436);border:2px solid rgba(255,190,140,.45);box-shadow:0 20px 60px rgba(4,0,20,.7)}
+.mars-view{position:relative;height:190px;margin:0 -20px;overflow:hidden;background:radial-gradient(1.5px 1.5px at 12% 22%,#fff,transparent),radial-gradient(1.5px 1.5px at 28% 60%,#cfe0ff,transparent),radial-gradient(2px 2px at 82% 18%,#fff,transparent),radial-gradient(1.5px 1.5px at 68% 40%,#ffe3c0,transparent),radial-gradient(1.5px 1.5px at 46% 14%,#fff,transparent),radial-gradient(1.5px 1.5px at 92% 58%,#fff,transparent)}
+.mars-globe{position:absolute;left:50%;top:92px;width:440px;height:440px;margin-left:-220px;border-radius:50%;background:radial-gradient(circle at 38% 16%,#ffc08a,#e27a48 30%,#a8432f 58%,#4e1a2a);box-shadow:0 0 50px rgba(255,130,70,.6),inset 0 8px 24px rgba(255,220,180,.35)}
+.mars-hero{position:absolute;left:50%;bottom:0;width:122px;height:172px;margin-left:-61px}
+.mars-hero img{width:100%;height:100%;object-fit:contain}
+.mars-card h2{margin:16px 0 8px;font-size:22px;font-weight:900;line-height:1.2;color:#ffd9ae}
+.mars-card p{margin:0 0 12px;font-size:15px;line-height:1.45;font-weight:600}
+.mars-card ul{list-style:none;margin:0 0 16px;padding:10px 14px;border-radius:16px;background:rgba(10,4,30,.42);text-align:left;font-size:13.5px;line-height:1.4}
+.mars-card li{position:relative;padding:4px 0 4px 20px}
+.mars-card li::before{content:'';position:absolute;left:2px;top:10px;width:8px;height:8px;border-radius:50%;background:#ff8a52}
+.mars-card button{font-family:inherit}
+.mars-card .btn-start{width:100%;padding:15px 10px;background:linear-gradient(180deg,#ffb46a,#ee5f33);color:#2c0b10;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 18px rgba(240,90,40,.45)}
+.mars-foot{position:sticky;bottom:0;margin:0 -20px;padding:6px 20px 12px;background:linear-gradient(180deg,rgba(86,35,54,0),#562336 18%)}
+.mars-card .btn-link{padding:8px 16px;margin-top:6px;font-size:14px;font-weight:700;color:#ffd9c4}
+
+/* Pendant le voyage, l'interface s'efface */
+body.mission .top-bar,body.mission .stats-panel,body.mission .action-row,body.mission .bottom-nav,body.mission .hint-bar,body.mission .enclos-badge,body.mission .weather-banner,body.mission .scene-notif,body.mission #poop-container,body.mission .poop,body.mission .mood-emoji,body.mission .hud-weather,body.mission .speech-bubble{opacity:0!important;pointer-events:none!important}
+.top-bar,.stats-panel,.action-row,.bottom-nav,.enclos-badge{transition:opacity .6s}
+#mission{position:absolute;inset:0;z-index:30;overflow:hidden;opacity:0;transition:opacity .6s}
+#mission.on{opacity:1}
+.mission-bar{position:absolute;left:0;right:0;top:0;height:0;background:#04030f;transition:height .7s}
+.mission-bar.low{top:auto;bottom:0}
+#mission.on .mission-bar{height:8.5%}#mission.on .mission-bar.low{height:15%}
+.mission-text{position:absolute;left:16px;right:16px;bottom:0;height:15%;margin:0;display:flex;align-items:center;justify-content:center;text-align:center;font-size:20px;line-height:1.25;font-weight:900;color:#fff}
+.mission-text.in{animation:missionText .5s both}
+@keyframes missionText{0%{opacity:0;transform:translateY(12px)}}
+.mission-count{position:absolute;left:0;right:0;top:22%;text-align:center;font-size:110px;line-height:1;font-weight:900;color:#fff;-webkit-text-stroke:4px #3a2114;paint-order:stroke fill;text-shadow:0 8px 24px rgba(0,0,0,.45);opacity:0}
+.mission-count.in{animation:missionCount .85s both}
+@keyframes missionCount{0%{opacity:0;transform:scale(2)}25%,70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.7)}}
+.mission-skip{position:absolute;right:12px;top:10%;padding:10px 14px;border:1.5px solid rgba(255,255,255,.4);border-radius:16px;background:rgba(6,6,30,.55);color:#fff;font-family:inherit;font-size:14px;font-weight:800;line-height:1;cursor:pointer}
+.mission-door{position:absolute;z-index:4;transform:translate(-50%,-100%);border-radius:40% 40% 8% 8%/26% 26% 5% 5%;background:linear-gradient(180deg,#fff6cf,#ffc45a);border:2px solid #39435c;border-bottom:0;box-sizing:border-box;box-shadow:0 0 16px 5px rgba(255,206,110,.75);animation:doorOpen .5s both;transform-origin:50% 100%}
+.mission-door.shut{animation:doorShut .4s both}
+@keyframes doorOpen{0%{clip-path:inset(0 0 100% 0);opacity:0}100%{clip-path:inset(-24px)}}
+@keyframes doorShut{0%{opacity:1}100%{opacity:0}}
+#mission.shake{animation:missionShake .11s linear infinite}
+@keyframes missionShake{25%{transform:translate(1.5px,-1px)}50%{transform:translate(-1.5px,1px)}75%{transform:translate(1px,1.5px)}}
+.hublot{position:absolute;right:5%;bottom:20%;width:min(46%,200px);aspect-ratio:1;border-radius:50%;box-sizing:border-box;padding:4%;background:conic-gradient(#f4f6fb,#8b94ab,#e6eaf4,#79829b,#f4f6fb,#98a1b8,#f4f6fb);box-shadow:0 14px 34px rgba(0,0,10,.6),inset 0 0 0 2px #39435c;animation:hublotIn .8s cubic-bezier(.3,1.5,.5,1) both}
+.hublot.out{animation:hublotOut .5s both}
+@keyframes hublotIn{0%{transform:scale(0) rotate(-40deg)}}
+@keyframes hublotOut{100%{transform:scale(0);opacity:0}}
+.hublot-vue{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;background:radial-gradient(circle at 50% 40%,#3f5f9c,#1a2550 62%,#0b1030);box-shadow:inset 0 0 0 3px #39435c}
+.hublot-vue::after{content:'';position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 18px 6px rgba(0,0,20,.6);background:linear-gradient(130deg,rgba(255,255,255,.34) 8%,transparent 30%)}
+.hublot-coq{position:absolute;left:18%;top:-2%;width:66%;animation:floatCoq 6s ease-in-out infinite}
+@keyframes floatCoq{0%,100%{transform:translate(-6%,4%) rotate(-13deg)}50%{transform:translate(9%,-6%) rotate(15deg)}}
+/* sans carte graphique : un fondu étoilé tient lieu de voyage */
+#mission.plain{background:radial-gradient(2px 2px at 20% 30%,#fff,transparent),radial-gradient(2px 2px at 70% 22%,#fff,transparent),radial-gradient(2px 2px at 45% 60%,#cfe0ff,transparent),radial-gradient(2px 2px at 85% 66%,#ffe3c0,transparent),radial-gradient(2px 2px at 12% 74%,#fff,transparent),linear-gradient(180deg,#05040f,#1a1038)}
+body.mars .layer-landscape{background-image:url('../assets/backgrounds/mars.png')}
+body.mars .layer-clouds{opacity:.25}
+
+.evt-ufo{position:absolute;right:1%;bottom:4%;width:48%;max-width:210px;height:66%;z-index:13;pointer-events:none}
+.ufo-ship{position:absolute;left:0;top:0;width:100%;z-index:2;animation:ufoCome 1.9s cubic-bezier(.2,.7,.3,1) both,ufoHover 2.6s 1.9s ease-in-out infinite}
+@keyframes ufoCome{0%{transform:translate(90%,-160%) rotate(-24deg) scale(.4)}70%{transform:translate(-8%,6%) rotate(7deg)}}
+@keyframes ufoHover{50%{transform:translateY(7px) rotate(-2deg)}}
+.ufo-beam{position:absolute;left:18%;right:18%;top:18%;bottom:0;background:linear-gradient(180deg,rgba(150,255,225,.75),rgba(150,255,225,.12));clip-path:polygon(34% 0,66% 0,100% 100%,0 100%);animation:ufoBeam 2.4s 1.8s both}
+@keyframes ufoBeam{0%{opacity:0}18%,76%{opacity:1}100%{opacity:0}}
+.ufo-guy{position:absolute;left:28%;bottom:0;width:44%;animation:ufoDown 1.5s 2.2s cubic-bezier(.3,.2,.4,1) both}
+.ufo-guy img{display:block;width:100%;transform-origin:50% 100%;animation:ufoWave 1.1s ease-in-out infinite}
+@keyframes ufoDown{0%{transform:translateY(-190%) scale(.15);opacity:0}25%{opacity:1}100%{transform:none}}
+@keyframes ufoWave{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(-3px)}}
+.evt-ufo.dance .ufo-guy img{animation:ufoDance .84s ease-in-out infinite}
+@keyframes ufoDance{0%,100%{transform:translateY(0) scale(1.08,.9)}25%{transform:translateY(-34px) rotate(-14deg) scale(.95,1.06)}50%{transform:translateY(0) scale(1.08,.9)}75%{transform:translateY(-34px) rotate(14deg) scale(.95,1.06)}}
+.evt-ufo.leave .ufo-guy{animation:ufoUp 1s cubic-bezier(.6,0,.7,.4) both}
+@keyframes ufoUp{100%{transform:translateY(-190%) scale(.15);opacity:0}}
+.evt-ufo.leave .ufo-beam{animation:ufoBeam 1.2s both}
+.evt-ufo.leave .ufo-ship{animation:ufoGo 1.5s 1.2s cubic-bezier(.6,0,.9,.4) both}
+@keyframes ufoGo{30%{transform:translate(-6%,8%) rotate(8deg)}100%{transform:translate(130%,-240%) rotate(-28deg) scale(.3)}}
+.ufo-bread{position:absolute;z-index:14;margin:-20px;font-size:40px;line-height:1;pointer-events:none}
+.ufo-note{position:absolute;z-index:14;font-size:26px;pointer-events:none;animation:ufoNote 1.5s ease-out both}
+@keyframes ufoNote{0%{opacity:0;transform:translateY(10px) scale(.5)}25%{opacity:1}100%{opacity:0;transform:translateY(-70px) rotate(16deg)}}
+@media (max-height:480px){#mars-screen{padding:6px}.mars-view{height:92px}.mars-globe{top:50px}.mars-hero{height:88px;width:62px;margin-left:-31px}.mars-card h2{margin:8px 0 4px;font-size:18px}.mars-card p{font-size:13.5px}.mars-card .btn-start{padding:11px}.mars-card .btn-link{padding:4px 12px;margin-top:2px}.hublot{width:auto;height:46%}.mission-count{font-size:70px;top:14%}}

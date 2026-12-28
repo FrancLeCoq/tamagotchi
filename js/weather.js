@@ -6,6 +6,7 @@
 // du moment, qui glissent en douceur vers celles du plan. js/world.js les dessine, js/ambiance.js
 // y ajoute ce qui tombe et ce qui vole, js/puppet.js éclaire les personnages avec la même lumière.
 // Les averses de 3 h et 15 h restent celles du jeu : elles comptent pour les jauges.
+// Sur Mars (js/mars.js), tout change : ciel ocre, couchers de soleil bleus, tempêtes de sable à la place des averses.
 // Pour essayer un temps donné : Weather.force={snow:1,wind:.6}
 // ═══════════════════════════════════════════════════════════
 var Weather={
@@ -86,7 +87,7 @@ var Weather={
         this._applySky();this._moveCelestial();this.updateBuilding();this.updateClock();
     },
     // ═══ CLIMAT ═══
-    now:{cover:.3,rain:0,snow:0,wind:.2,fog:0,storm:0,rainbow:0,aurora:0,wet:0,snowed:0,flash:0,gust:.2,blow:0,season:'ete'},
+    now:{cover:.3,rain:0,snow:0,wind:.2,fog:0,storm:0,rainbow:0,aurora:0,dust:0,wet:0,snowed:0,flash:0,gust:.2,blow:0,season:'ete'},
     force:null,
     _rnd:function(a,b){var x=Math.sin(a*127.1+b*311.7+41.3)*43758.5453;return x-Math.floor(x);},
     // Va-et-vient lent entre 0 et 1, propre à la journée
@@ -97,6 +98,7 @@ var Weather={
         var d=this._day0+this.gameDay(),r=this._rnd(d,3),s=this.season(),w=this._rnd(d,5);
         return {d:d,season:s,snow:r<(s==='hiver'?.5:0),storm:r>(s==='ete'?.6:.78),windy:w<(s==='automne'?.45:.25),misty:this._rnd(d,7)<.55};
     },
+    mars:function(){return typeof Mars!=='undefined'&&Mars.here();},
     _bump:function(h,a,b,soft){var x=Math.min((h-a)/soft,(b-h)/soft);x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);},
     // Le temps qu'il doit faire à cette heure
     plan:function(){
@@ -109,19 +111,25 @@ var Weather={
         t.fog=(k.misty?.85:.2)*B(h,4.6,9,1.2)+.25*wet+.2*t.snow;
         t.rainbow=k.snow?0:B(h,16,18.2,.4);
         t.aurora=k.snow&&(h>21||h<3)?B((h+3)%24,0,6,1):0;
-        t.ground=k.snow?1:0;
+        t.ground=k.snow?1:0;t.dust=t.frost=0;
+        if(this.mars()){ // ni pluie ni neige : du sable aux heures des averses, du givre à l'aube
+            t.rain=t.snow=t.storm=t.rainbow=t.ground=0;t.dust=fall;t.cover=.06+.3*this._drift(h,11,k.d);
+            t.wind=.14+.34*this._drift(h*1.7,13,k.d)+(k.windy?.25:0)+.6*fall;t.fog=.1+.75*fall;t.frost=.4*B(h,4.2,8.8,1.4);
+            t.aurora=this._rnd(k.d,9)<.45&&(h>21||h<3)?.85*B((h+3)%24,0,6,1):0;
+            if(this._forcedRain){t.dust=1.3;t.wind=1.3;t.fog=.8;t.cover=.5;}
+        }else
         if(this._forcedRain){t.rain=1.4;t.snow=0;t.cover=1;t.wind=1.25;t.storm=1;t.fog=.3;t.rainbow=0;}
         if(this.force)for(var q in this.force)t[q]=this.force[q];
         return t;
     },
     // Fait avancer le climat ; dt en secondes
     tick:function(dt){
-        var n=this.now,t=this.plan(),q=['cover','rain','snow','wind','fog','storm','rainbow','aurora'],i,e=this._settle?1:1-Math.exp(-dt*(this._forcedRain?1.6:.55));
+        var n=this.now,t=this.plan(),q=['cover','rain','snow','wind','fog','storm','rainbow','aurora','dust'],i,e=this._settle?1:1-Math.exp(-dt*(this._forcedRain?1.6:.55));
         for(i=0;i<q.length;i++)n[q[i]]+=(t[q[i]]-n[q[i]])*e;
         n.season=this.season();
         // le sol se mouille vite et sèche lentement ; la neige s'accumule puis fond
         var wet=Math.min(1,n.rain*1.6);n.wet+=(wet-n.wet)*(this._settle?1:1-Math.exp(-dt*(wet>n.wet?.35:.035)));
-        var white=Math.min(1,t.ground?.62+.38*n.snow:n.snow);n.snowed+=(white-n.snowed)*(this._settle?1:1-Math.exp(-dt*(white>n.snowed?.09:.05)));
+        var white=Math.min(1,t.frost||(t.ground?.62+.38*n.snow:n.snow));n.snowed+=(white-n.snowed)*(this._settle?1:1-Math.exp(-dt*(white>n.snowed?.09:.05)));
         // rafales
         this._t=(this._t||0)+dt;var T=this._t,g=.55+.3*Math.sin(T*.61)+.25*Math.sin(T*1.37+1)+.12*Math.sin(T*3.1);
         n.gust=n.wind*Math.max(.15,g);n.blow+=dt*(.012+.075*n.gust);
@@ -152,9 +160,23 @@ var Weather={
         [21.4,[8,13,40],[20,32,78],[48,64,118],[.32,.39,.66],[.31,.38,.60],[.28,.34,.53],[.17,.21,.31],[.42,.56,.95]],
         [24,[7,11,34],[17,29,70],[42,62,112],[.30,.38,.66],[.30,.38,.60],[.27,.33,.52],[.16,.20,.30],[.42,.56,.95]]
     ],
+    HUES_MARS:[
+        [0,[8,6,22],[24,16,44],[64,38,66],[.44,.33,.55],[.34,.36,.56],[.31,.28,.46],[.26,.17,.24],[.5,.5,.9]],
+        [4.4,[9,7,26],[28,20,52],[72,46,74],[.45,.34,.55],[.34,.36,.56],[.32,.29,.47],[.27,.18,.24],[.5,.5,.9]],
+        [5.6,[34,28,62],[84,74,116],[136,156,196],[.68,.52,.62],[.36,.44,.6],[.42,.40,.54],[.38,.26,.28],[.6,.8,1.1]],
+        [6.8,[84,66,94],[150,122,134],[186,192,206],[.94,.80,.78],[.62,.66,.72],[.56,.52,.56],[.52,.36,.30],[.7,.86,1.1]],
+        [8.6,[122,88,104],[206,146,118],[252,212,170],[1.02,.96,.92],[.74,.62,.50],[.68,.60,.58],[.62,.42,.30],[.9,.62,.42]],
+        [12,[132,92,104],[218,154,118],[255,220,176],[1.04,1,.98],[.72,.62,.52],[.72,.64,.62],[.66,.44,.32],[.8,.56,.40]],
+        [16.4,[124,84,100],[212,142,112],[254,206,156],[1.06,.96,.88],[.78,.62,.46],[.66,.58,.58],[.62,.42,.30],[1,.66,.42]],
+        [18.2,[84,62,92],[158,122,130],[196,186,190],[1,.82,.76],[.66,.64,.66],[.56,.52,.58],[.52,.36,.30],[.7,.84,1.1]],
+        [19.4,[36,30,68],[82,84,132],[134,176,222],[.76,.60,.70],[.38,.50,.72],[.44,.43,.58],[.38,.27,.30],[.55,.85,1.3]],
+        [20.4,[16,13,40],[44,38,78],[88,86,130],[.54,.42,.62],[.34,.38,.56],[.35,.32,.50],[.30,.20,.27],[.5,.6,1]],
+        [21.6,[8,6,24],[26,18,48],[66,42,72],[.45,.34,.56],[.34,.36,.56],[.32,.29,.47],[.26,.17,.24],[.5,.5,.9]],
+        [24,[8,6,22],[24,16,44],[64,38,66],[.44,.33,.55],[.34,.36,.56],[.31,.28,.46],[.26,.17,.24],[.5,.5,.9]]
+    ],
     light:{},
     _hues:function(h){
-        var H=this.HUES,i=1;while(i<H.length-1&&H[i][0]<h)i++;
+        var H=this.mars()?this.HUES_MARS:this.HUES,i=1;while(i<H.length-1&&H[i][0]<h)i++;
         var a=H[i-1],b=H[i],f=Math.max(0,Math.min(1,(h-a[0])/(b[0]-a[0]))),out=[],j,c;f=f*f*(3-2*f);
         for(j=1;j<9;j++){out[j]=[];for(c=0;c<3;c++)out[j][c]=(a[j][c]+(b[j][c]-a[j][c])*f)/(j<4?255:1);}
         return out;
@@ -200,6 +222,7 @@ var Weather={
     // Renvoie les couleurs RGB du ciel pour l'heure courante (réutilisé par l'enclos)
     getSkyColors:function(){
         var h=this.getHour(),t,r1,g1,b1,r2,g2,b2;
+        if(this.mars()){t=this._hues(h);t=[t[1],t[3]].map(function(c){return c.map(function(v){return Math.round(v*255);});});return {top:'rgb('+t[0]+')',bottom:'rgb('+t[1]+')',topRGB:t[0],bottomRGB:t[1]};}
         if(h>=8&&h<17){r1=74;g1=144;b1=208;r2=135;g2=206;b2=235;}
         else if(h>=17&&h<19){t=(h-17)/2;r1=74-48*t|0;g1=144-112*t|0;b1=208-144*t|0;r2=135+97*t|0;g2=206-74*t|0;b2=235-143*t|0;}
         else if(h>=19&&h<21){t=(h-19)/2;r1=26-16*t|0;g1=32-16*t|0;b1=64-32*t|0;r2=232-206*t|0;g2=132-100*t|0;b2=92-28*t|0;}
@@ -319,7 +342,7 @@ var Weather={
     _checkRocketLaunch:function(){
         var l=(typeof App!=='undefined'&&App.pet)?App.pet.housingLevel||0:0;
         var ho=(typeof Engine!=='undefined'&&Engine.HOUSING)?Engine.HOUSING[l]:null;
-        if(!ho||ho.bg!=='spacex')return;
+        if(!ho||ho.bg!=='spacex'||this.mars()||Mars.busy())return; // sur Mars, elle reste posée près de lui
         var gameHour=this.getHour();
         var gameMin=Math.floor((this.startHour*60+(Date.now()-this.startTime)/this.HOUR_MS*60));
         // Launch every 10 game-minutes
@@ -362,6 +385,7 @@ var Weather={
     _forceRain:function(on){this._forcedRain=on;},
     _isRaining:function(){
         if(this._forcedRain)return true;
+        if(this.mars())return false;
         if(typeof World!=='undefined'&&World.on&&this.dayKind().snow)return false;
         var h=this.getHour();
         for(var j=0;j<this.SCHEDULE.rain.length;j++){
@@ -370,6 +394,8 @@ var Weather={
         return false;
     },
     isSnowing:function(){return typeof World!=='undefined'&&World.on&&this.now.snow>.3;},
+    // Tempête de sable (sur Mars, aux heures des averses)
+    isDusty:function(){var h=this.getHour();return this.mars()&&(!!this._forcedRain||this.SCHEDULE.rain.some(function(r){return h>=r[0]&&h<r[1];}));},
     _suspend:function(){this._suspended=true;},
     _resume:function(){if(this._suspended){this._suspended=false;if(this.ctx&&!this._looping){this._looping=true;var s=this;requestAnimationFrame(function(){s._loop();});}}},
     _loop:function(){
