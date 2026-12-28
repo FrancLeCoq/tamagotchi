@@ -5,6 +5,7 @@
 // arc-en-ciel, aurore, paysage qui bouge avec le vent, ombres des nuages, flaques, neige, brume, maison
 // aux fenêtres allumées. Le temps qu'il fait et la lumière viennent de js/weather.js.
 // Quand l'enclos est ouvert, le même canvas s'y installe avec son paysage.
+// Sur Mars (js/mars.js), autre paysage et autre ciel ; World.voyage() joue le trajet de la fusée, de la prairie à Mars.
 //
 // Sans WebGL, World.start() répond false et le jeu garde ses anciens calques HTML.
 // Images préparées par tools/decor.py.
@@ -20,6 +21,7 @@ var World=(function(){
     'uniform vec4 W,X,Y;',                    // couverture, défilement, rafale, brume | mouillé, neige au sol, éclair, arc-en-ciel | nuit, aurore, pluie, phase de lune
     'uniform vec4 V,Q;uniform vec3 D;',       // neige qui tombe, éclair x, jour, gris | maison x, y, l, h | ombre portée
     'uniform vec4 P;uniform vec2 C,J;',         // bords gauche et droit, pied du bâtiment dans son image, inclinaison | d'où vient la lumière | fusée : feu, altitude
+    'uniform vec3 A;uniform vec4 I;',          // Mars : oui ou non, défilement des étoiles, embrasement de l'entrée | planète vue de l'espace : x, y, rayon, 1 la Terre, 2 Mars
     'uniform sampler2D N,L,K,E;',
     'float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}',
     'float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}',
@@ -41,11 +43,21 @@ var World=(function(){
       'c+=vec3(.55,.62,.92)*X.z*(.14+.8*exp(-abs(p.x/R.x-V.y)*4.))*(.3+.7*lit);',
       'return vec4(c,d*(.94-.2*(1.-W.x))*ss(-.02,.14,e));}',
 
+    // lune : une vraie sphère, éclairée selon sa phase. Celles de Mars sont petites et cabossées
+    'vec3 moon(vec3 c,vec2 p,vec3 o,float a){vec2 m=(p-o.xy)/o.z;m*=1.+A.x*(.13*sin(atan(m.y,m.x)*3.+o.z)+.1*sin(atan(m.y,m.x)*2.));float q=dot(m,m),v=a*(1.-.8*V.w);c+=mix(vec3(.5,.6,.86),vec3(.5,.44,.6),A.x)*(exp(-max(0.,sqrt(q)-1.)*.8)*.2+exp(-sqrt(q)*.24)*.13)*v*(1.-.55*A.x);',
+      'if(q<1.1){float z=sqrt(max(0.,1.-q));float k=texture2D(N,m*.16+.31).r,j=texture2D(N,m*.42+.1).g;vec3 b=mix(vec3(.95,.95,.9),vec3(.84,.74,.7),A.x)*(.74+.4*ss(.35,.62,k)-(.16+.2*A.x)*ss(.55,.8,j));',
+        'float l=ss(-.08,.22,m.x*sin(Y.w)+z*cos(Y.w));c=mix(c,mix(c*.55+vec3(.05,.07,.12),b,l),ss(1.03,.93,sqrt(q))*v);}return c;}',
+    // la Terre qui s'éloigne, puis Mars qui grandit
+    'vec3 globe(vec3 c,vec2 p){vec2 m=(p-I.xy)/I.z;float q=dot(m,m),s=sqrt(q),e=step(I.w,1.5);vec3 air=mix(vec3(1.,.5,.26),vec3(.32,.62,1.),e);c+=air*exp(-max(0.,s-1.)*mix(7.,9.,e))*.55*step(1.,s);',
+      'if(q<1.){float z=sqrt(1.-q);vec2 u=vec2(atan(m.x,z)*.2+T*.0035,asin(clamp(m.y,-1.,1.))*.22);float n=texture2D(N,u*1.1+.17).r*.62+texture2D(N,u*2.7).g*.38,w=texture2D(N,u*1.9+vec2(T*.002,.4)).r*.6+texture2D(N,u*4.3).b*.4;',
+        'vec3 b=e>.5?mix(mix(vec3(.05,.2,.5),vec3(.1,.42,.72),ss(.3,.5,n)),mix(vec3(.24,.52,.2),vec3(.72,.62,.36),ss(.56,.7,w)),ss(.49,.52,n)):mix(vec3(.93,.5,.28),vec3(.5,.2,.15),ss(.42,.62,n)*.85)*(.86+.3*w);',
+        'b=mix(b,vec3(1.),(e>.5?ss(.5,.68,w)*.85:0.)+(1.-e)*ss(.86,.93,-m.y+.06*(w-.5))*.9);float l=ss(-.25,.75,dot(vec3(m,z),vec3(-.5,-.55,.67)));b*=.05+1.1*l;b+=air*pow(1.-z,2.5)*(.2+l)*.8;c=mix(c,b,ss(1.,1.-2.5/I.z,s));}return c;}',
+
     'vec3 sky(vec2 p){',
       'float e=(B.w-p.y)/R.x,t=clamp(p.y/B.w,0.,1.);',
       'vec3 c=mix(mix(Z,M,ss(0.,.66,t)),H,ss(.46,1.02,t));',
       // étoiles et voie lactée
-      'if(Y.x>.02){float a=Y.x*(1.-V.w*.9)*ss(.02,.4,e);vec2 q=p/R.x;',
+      'if(Y.x>.02){float a=Y.x*(1.-V.w*.9)*ss(.02,.4,e);vec2 q=p/R.x-vec2(A.y*.35,-A.y);',
         'float m=q.x*.72+q.y*.7-.62,w=exp(-m*m*22.)*texture2D(N,q*1.4).r*texture2D(N,q*3.1+.4).g;c+=vec3(.3,.34,.52)*w*a*.62;',
         'for(int i=0;i<2;i++){float k=i==0?17.:31.;vec2 g=q*k,j=floor(g);float h=hash(j+float(i)*7.);vec2 o=vec2(hash(j+3.1),hash(j+9.7))*.7+.15;',
           'float r=length(g-j-o),b=pow(h,5.);c+=mix(vec3(.72,.82,1.),vec3(1.,.9,.74),hash(j+1.7))*b*a*(ss(.075,.0,r)*1.7+.22*ss(.3,.0,r)*b)*(.72+.28*sin(T*(1.2+h*3.)+h*40.));}}',
@@ -56,10 +68,8 @@ var World=(function(){
       'vec2 s=p-S.xy;float r=length(s)/R.x;',
       'if(S.w>.001){float v=S.w*(1.-.86*V.w);c+=SC*(exp(-r*9.)*.6+exp(-r*2.6)*.26)*v;',
         'float rr=length(s)/S.z;c=mix(c,mix(SC*1.25+.12,vec3(1.,.99,.94),.72),ss(1.04,.93,rr)*v);c+=vec3(1.,.93,.78)*exp(-max(0.,rr-1.)*3.2)*.34*v;}',
-      // lune : une vraie sphère, éclairée selon sa phase
-      'if(O.w>.001){vec2 m=(p-O.xy)/O.z;float q=dot(m,m),v=O.w*(1.-.8*V.w);c+=vec3(.5,.6,.86)*(exp(-max(0.,sqrt(q)-1.)*.8)*.2+exp(-sqrt(q)*.24)*.13)*v;',
-        'if(q<1.1){float z=sqrt(max(0.,1.-q));float k=texture2D(N,m*.16+.31).r,j=texture2D(N,m*.42+.1).g;vec3 b=vec3(.95,.95,.9)*(.74+.4*ss(.35,.62,k)-.16*ss(.55,.8,j));',
-          'float l=ss(-.08,.22,m.x*sin(Y.w)+z*cos(Y.w));c=mix(c,mix(c*.55+vec3(.05,.07,.12),b,l),ss(1.03,.93,sqrt(q))*v);}}',
+      'if(O.w>.001){c=moon(c,p,O.xyz,O.w);if(A.x>.5)c=moon(c,p,vec3(R.x*1.02-O.x*.8,O.y*1.3+R.x*.07,O.z*.42),O.w);}',
+      'if(I.w>.5)c=globe(c,p);',
       // arc-en-ciel, à l'opposé du soleil
       'if(X.w>.005){vec2 a=(p-vec2(R.x*(S.x>R.x*.5?.1:.9),B.w+R.x*.16))/R.x;float q=length(a),h=(q-.66)/.085;',
         'float b=ss(0.,.22,h)*ss(1.,.8,h),o=1.-h;vec3 k=clamp(abs(fract(o*.8+vec3(1.,.667,.333))*6.-3.)-1.,0.,1.);k=mix(vec3(lum(k)),k,.9)*1.05;c=mix(c,k*(.62+.5*lum(c)),b*X.w*.62*ss(-.03,.3,e));c+=.045*X.w*ss(.66,.5,q);}',
@@ -71,7 +81,7 @@ var World=(function(){
 
     // ── Vent : les feuillages se déforment d'autant plus qu'ils sont hauts ──
     'float leaf(vec2 i,vec4 e,float foot){vec2 q=(i-e.xy)/e.zw;return ss(1.25,.55,length(q))*clamp((foot-i.y)/e.w*.7,0.,1.3);}',
-    'vec2 sway(vec2 i){if(F>.5){float m=ss(640.,600.,i.y)*ss(470.,540.,i.y);return vec2(sin(T*1.9+i.x*.03)*1.8,0.)*m*W.z;}',
+    'vec2 sway(vec2 i){if(A.x>.5&&F<.5)return vec2(0.);if(F>.5){float m=ss(640.,600.,i.y)*ss(470.,540.,i.y);return vec2(sin(T*1.9+i.x*.03)*1.8,0.)*m*W.z;}',
       'float m=leaf(i,vec4(128.,758.,140.,125.),900.)+.8*leaf(i,vec4(334.,892.,42.,62.),945.)+.8*leaf(i,vec4(842.,845.,70.,80.),905.)+.6*leaf(i,vec4(618.,925.,40.,40.),950.);',
       'm+=1.1*ss(500.,560.,i.x)*clamp((985.-i.y)/90.,0.,1.)*ss(860.,930.,i.y);',
       'float a=T*1.35+i.y*.012;return m*W.z*vec2((sin(a)+.55*sin(a*2.3+i.x*.03)+.4)*3.4+sin(T*5.3+i.x*.09+i.y*.07)*.9,sin(T*4.1+i.x*.08)*.7);}',
@@ -87,10 +97,12 @@ var World=(function(){
       'vec2 w=sway(i);vec4 l=texture2D(L,(i+w)/vec2(933.,1400.));vec3 c=vec3(0.);',
       'if(l.a<.995)c=sky(p);',
       'if(l.a>.004){',
-        'vec3 q=l.rgb/l.a;float y=lum(q),far=F>.5?560.:775.,z=ss(far,far+230.,i.y);',      // z : 0 au loin, 1 au premier plan
-        'float grass=ss(.02,.16,q.g-q.b)*ss(.3,.46,y),dep=1./max(.05,(i.y-far+70.)/420.);vec2 g=vec2((i.x-466.)/420.*dep,dep*1.7);',
+        'vec3 q=l.rgb/l.a;float mars=A.x*(1.-F),far=F>.5?560.:775.-70.*mars,z=ss(far,far+230.,i.y);',
+        // l'enclos martien est sous un dôme : l'herbe y reste verte, mais les collines du dehors sont rouges
+        'if(A.x>.5&&F>.5)q=mix(q,vec3(1.32,.66,.42)*(lum(q)*.85+.12),ss(846.,836.,i.y));vec3 raw=q;float y=lum(q);',      // z : 0 au loin, 1 au premier plan
+        'float grass=ss(.02,.16,q.g-q.b)*ss(.3,.46,y)*(1.-.75*mars),dep=1./max(.05,(i.y-far+70.)/420.);vec2 g=vec2((i.x-466.)/420.*dep,dep*1.7);',
         // le vent court dans l'herbe, dans le même sens que les nuages (W.y : chemin déjà parcouru par le vent)
-        'float open=ss(far+18.,far+110.,i.y)*(1.-ss(.05,.3,leaf(i,vec4(128.,770.,150.,140.),940.)*(1.-F)));',
+        'float open=ss(far+18.,far+110.,i.y)*(1.-ss(.05,.3,leaf(i,vec4(128.,770.,150.,140.),940.)*(1.-F)*(1.-mars)));',
         'float ww=texture2D(N,g*vec2(1.5,2.2)+vec2(W.y*2.4,0.)).g-.45;q*=1.+(.08+.3*W.z)*ww*grass*open;',
         // l'ombre de chaque nuage : la nappe du ciel, posée au sol de l'autre côté de l'horizon, donc à la même vitesse
         'float sz=1./(max(0.,(p.y-B.w)/R.x)+.3),st=mix(.66,.31,W.x);vec2 su=vec2((p.x/R.x-.5)*sz*.74+W.y,log(sz)*2.1+W.y*.12);',
@@ -101,6 +113,8 @@ var World=(function(){
           'float field=max(ss(.36,.6,y),ss(925.,965.,i.y)*ss(.12,.36,y))*.93,crown=max(up,ss(.05,.2,uy-y))*.95,dust=ss(.5,.8,n1*.8+n2*.2)*.5,sn=clamp(max(max(field,crown),dust)*ss(.0,.45,X.y*1.5-n1*.55),0.,1.);',
           'q=mix(q,vec3(.93,.97,1.05)*(.74+.4*y)+.03*(n2-.5),sn*ss(0.,.75,X.y)*(1.-.03*F));}',
         'q*=G*(1.+.16*V.z*S.w);',
+        // serres et cristaux de Mars (tout ce qui est turquoise) luisent dans le noir
+        'if(mars>.5){float em=ss(.03,.16,raw.g-raw.r)*Y.x;q=mix(q,raw*(1.02+.12*sin(T*1.1+i.x*.05)),em*.9);}',
         // flaques : un morceau de ciel posé dans l'herbe, que la pluie fait frémir
         'if(X.x>.35&&F<.5&&X.y<.99){float pq=texture2D(N,g*vec2(.55,1.05)+.13,2.6).r,pu=ss(.64-.05*X.x,.67-.05*X.x,pq)*ss(.35,.8,X.x)*ss(.5,.85,z)*(1.-X.y),rip=(texture2D(N,g*vec2(1.3,5.)+vec2(T*.05,-T*.11)).g-.45)*(.35+Y.z);',
           'q=mix(q,mix(H,M,.7)*(.74+.3*rip)+.12*ss(.03,.0,abs(pq-.675+.05*X.x))*H,pu*.7);}',
@@ -125,19 +139,25 @@ var World=(function(){
             'b=mix(b,vec3(1.,.72,.32)*(1.05-.35*u.y+.1*n)*fl,e.r*on);c=mix(c,b,k.a);}}',
           'c+=vec3(1.,.56,.2)*e.g*on*fl*.55*(.35+c);}}',
 
+      // dôme de verre au-dessus de l'enclos martien
+      'if(A.x>.5&&F>.5){vec2 d=vec2((p.x/R.x-.5)*1.7,(B.w-p.y)/(B.w*1.05));if(d.y>0.){float w=sqrt(max(.03,1.-d.y*d.y)),m=d.x/w*2.5,g=abs(fract(m)-.5)/2.5*w,h=min(abs(d.y-.36),abs(d.y-.72))*1.6;',
+        'float k=ss(.012,.004,g)+ss(.012,.004,h),e=ss(1.04,.98,abs(d.x)/w);c=mix(c,vec3(.93,.97,1.)*(.5+.5*D.z*2.+.2*V.z),min(1.,k)*.55*e);c+=vec3(.7,.86,1.)*.1*exp(-abs(d.x+.42+d.y*.3)*9.)*e*(.3+V.z);}}',
+      // entrée dans l'atmosphère de Mars
+      'if(A.z>.001){vec2 e=(p-Q.xy-Q.zw*vec2(.576,.62))/(R.x*vec2(.34,.6));float f=texture2D(N,vec2(p.x/R.x*.8,p.y/R.x*.3+T*1.3)).g,h=exp(-dot(e,e)*2.2);c=mix(c,mix(vec3(1.,.36,.1),vec3(1.,.93,.72),ss(.25,.85,h+.3*f)),A.z*clamp(.34+h*1.1+.3*f,0.,1.));}',
+
       // ── Air : rayons, averse lointaine, brume ──
       'vec2 s=p-S.xy;float r=length(s)/R.x;',
       'if(S.w>.01&&V.w<.9){float a=atan(s.x,s.y);float ray=texture2D(N,vec2(a*.42,T*.006)).r*texture2D(N,vec2(a*1.15+.3,-T*.009)).g;c+=SC*ss(.16,.5,ray)*exp(-r*1.5)*ss(.03,.2,r)*S.w*(1.-V.w)*(.36-.24*ss(.3,1.1,(B.w-S.y)/R.x));}',
       'if(Y.z>.01){float k=rain(p,46.,2.3)*.5+rain(p+R.x*.3,74.,1.9)*.35;c=mix(c,mix(M,vec3(.8,.87,1.),.6)*(1.-.5*Y.x),k*min(1.2,Y.z)*.5);}',
       'if(V.x>.01){float k=flakes(p,26.,1.7)+flakes(p+7.,40.,1.5)*.8+flakes(p+19.,58.,1.3)*.6;c=mix(c,vec3(.95,.97,1.)*(1.-.45*Y.x),min(1.,k)*min(1.,V.x*1.3)*.85);}',
       'if(W.w>.03){vec2 u=vec2(p.x/R.x*.5+W.y*.6,p.y/R.x*.9);float n=texture2D(N,u).r*.6+texture2D(N,u*2.+vec2(W.y*.2,.3)).g*.4,e=(p.y-B.w)/R.x;',
-        'float b=ss(-.36,.02,e)*(1.-.75*ss(.05,.75,e));c=mix(c,mix(H,vec3(lum(H)),.45)*(.96-.2*Y.x),clamp(b*W.w*(.32+1.15*n),0.,.9));}',
+        'float b=ss(-.36,.02,e)*(1.-(.75-.6*A.x)*ss(.05,.75,e));c=mix(c,mix(H,mix(vec3(lum(H)),H*vec3(1.04,.8,.6),A.x),.45)*(.96-.2*Y.x),clamp(b*W.w*(.32+1.15*n),0.,.9));}',
       'vec2 q=p/R-.5;c*=1.-dot(q,q)*(.2+.26*Y.x);c+=(hash(p+fract(T))-.5)/160.;',
       'gl_FragColor=vec4(c,1.);}'].join('\n');
 
-    var NAMES=['R','B','T','F','Z','M','H','G','SC','RC','S','O','W','X','Y','V','Q','D','P','C','J','N','L','K','E'];
+    var NAMES=['R','B','T','F','Z','M','H','G','SC','RC','S','O','W','X','Y','V','Q','D','P','C','J','A','I','N','L','K','E'];
     var cv=null,gl=null,U={},tex={},box=null,house=null,houseKey='',running=false,last=0,acc=0,time=0,lastBox=0,farm=false;
-    var scale=1,top=1,win=[],before=0,vain=0,good=0,raised=false,capped=false,again=1e9,pace=1/31,size='',home='game',aim=null,fly=null;
+    var scale=1,top=1,win=[],before=0,vain=0,good=0,raised=false,capped=false,again=1e9,pace=1/31,size='',home='game',aim=null,fly=null,trip=null,asked=false;
     // Fenêtres et portes [x, y, largeur, hauteur, arrondi en haut], toits en polygones (ou ['o', centre, rayons] pour un dôme),
     // en fraction de l'image ; seules les parties plus sombres que dark s'allument
     var HOUSES={
@@ -161,7 +181,7 @@ var World=(function(){
         gl.useProgram(p);NAMES.forEach(function(n){U[n]=gl.getUniformLocation(p,n);});
         gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
         ['N','L','K','E'].forEach(function(n,i){gl.uniform1i(U[n],i);});
-        tex={};houseKey='';size='';return true;
+        tex={};houseKey='';size='';asked=false;return true;
     }
     function upload(key,src,tile){
         var t=tex[key]||(tex[key]=gl.createTexture());gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);
@@ -184,6 +204,8 @@ var World=(function(){
         function put(key,tile){return function(i){if(gl.isContextLost())return;upload(key,i,tile);if(!api.on&&tex.N&&tex.L){api.on=true;if(house)api.building(house.img,house.key);}};}
         image('assets/weather/nuages.jpg',put('N',true),wait);image('assets/backgrounds/paysage.png',put('L'),wait);
     }
+    // Le paysage de Mars n'est chargé que pour ceux qui y vont
+    function red(){if(asked||!gl)return;asked=true;image('assets/backgrounds/mars.png',function(i){if(!gl.isContextLost()&&!tex.R)upload('R',i);});}
     function on(){return api.on&&gl&&!gl.isContextLost();}
 
     // Flou d'un calque n × n : trois passages de moyenne glissante (les canvas de Safari n'ont pas de filtre « blur »)
@@ -241,20 +263,21 @@ var World=(function(){
         box.d=W/box.w;
     }
     function draw(){
-        var n=Weather.now,l=Weather.light,b=box,d=b.d,W=cv.width,i,q;
-        ['N','L','K','E'].forEach(function(k,i){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,(k==='L'&&farm?tex.P:tex[k])||tex.L);});
-        gl.uniform2f(U.R,W,cv.height);gl.uniform4f(U.B,b.top*d,b.sh*d,b.k*d,b.hz*d);gl.uniform1f(U.T,time%3600);gl.uniform1f(U.F,farm?1:0);
-        gl.uniform3fv(U.Z,l.zenith);gl.uniform3fv(U.M,l.middle);gl.uniform3fv(U.H,l.horizon);gl.uniform3fv(U.G,l.land);gl.uniform3fv(U.SC,l.sunC);gl.uniform3fv(U.RC,l.rimC);
-        var x=(.5+.4*l.x)*W,top=Math.max(b.top+b.sh*.1,30)*d,y=b.hz*d+W*.05-l.up*(b.hz*d+W*.05-top),r=W*(.062+.02*(1-l.up));
+        var n=Weather.now,l=Weather.light,b=box,d=b.d,W=cv.width,i,q,mars=Weather.mars(),v=trip||{},sp=v.space||0,dn=v.shift||0,g=v.globe;
+        function dim(c,k){return sp?c.map(function(x,i){return x+(k[i]-x)*sp;}):c;}
+        ['N','L','K','E'].forEach(function(k,i){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,(k==='L'&&farm?tex.P:(k==='L'&&mars&&tex.R?tex.R:tex[k]))||tex.L);});
+        gl.uniform2f(U.R,W,cv.height);gl.uniform4f(U.B,(b.top+dn)*d,b.sh*d,b.k*d,(b.hz+dn)*d);gl.uniform3f(U.A,mars?1:0,v.stars||0,v.burn||0);gl.uniform4f(U.I,g?g[0]*d:0,g?g[1]*d:0,g?g[2]*d:1,g?g[3]:0);gl.uniform1f(U.T,time%3600);gl.uniform1f(U.F,farm?1:0);
+        gl.uniform3fv(U.Z,dim(l.zenith,[.008,.01,.035]));gl.uniform3fv(U.M,dim(l.middle,[.014,.016,.06]));gl.uniform3fv(U.H,dim(l.horizon,[.03,.03,.1]));gl.uniform3fv(U.G,dim(l.land,[.96,.97,1.02]));gl.uniform3fv(U.SC,l.sunC);gl.uniform3fv(U.RC,l.rimC);
+        var x=(.5+.4*l.x)*W,top=Math.max(b.top+b.sh*.1,30)*d,y=b.hz*d+W*.05-l.up*(b.hz*d+W*.05-top),r=W*(.062+.02*(1-l.up))*(mars?.72:1);
         b.star=[x/d,y/d];
-        gl.uniform4f(U.S,l.day?x:-W,l.day?y:0,r,l.day?l.seen:0);gl.uniform4f(U.O,x,y,W*.07,l.day?0:l.seen);
-        gl.uniform4f(U.W,n.cover,n.blow%2500,Math.min(1.5,n.gust),n.fog);gl.uniform4f(U.X,n.wet,n.snowed,n.flash,n.rainbow);
-        gl.uniform4f(U.Y,l.night,n.aurora,n.rain,l.phase);gl.uniform4f(U.V,n.snow,n.boltX||.5,1-l.night,l.gray);
+        gl.uniform4f(U.S,l.day?x:-W,l.day?y:0,r,l.day?l.seen*(1-sp):0);gl.uniform4f(U.O,x,y,W*(mars?.042:.07),l.day?0:l.seen*(1-sp));
+        gl.uniform4f(U.W,n.cover*(1-sp),n.blow%2500,Math.min(1.5,n.gust),n.fog*(1-sp));gl.uniform4f(U.X,n.wet,n.snowed,n.flash,n.rainbow*(1-sp));
+        gl.uniform4f(U.Y,Math.max(l.night,sp),n.aurora*(1-sp),n.rain*(1-sp),l.phase);gl.uniform4f(U.V,n.snow*(1-sp),n.boltX||.5,1-l.night,l.gray*(1-sp));
         // la lumière passe en douceur du soleil à la lune
         if(!aim||Weather.jumped)aim=[x/W,y/W];else{aim[0]+=(x/W-aim[0])*.02;aim[1]+=(y/W-aim[1])*.02;}Weather.jumped=false;
         gl.uniform2f(U.C,aim[0]*W,aim[1]*W);
-        var f=fly||{dx:0,alt:0,tilt:0,fire:0},up=0;q=!farm&&tex.K&&tex.E&&b.b;if(q)up=Math.min(1,f.alt/(q[3]*.3));
-        gl.uniform4f(U.Q,q?(q[0]+f.dx)*d:0,q?(q[1]-f.alt)*d:0,q?q[2]*d:0,q?q[3]*d:0);
+        var f=trip||fly||{dx:0,alt:0,tilt:0,fire:0},up=0,z=f.zoom||1;q=!farm&&tex.K&&tex.E&&b.b;if(q)up=Math.min(1,(f.high||f.alt)/(q[3]*.3));
+        gl.uniform4f(U.Q,q?(q[0]+f.dx+(1-z)*q[2]*.576)*d:0,q?(q[1]-f.alt+(1-z)*q[3]*.5)*d:0,q?q[2]*z*d:0,q?q[3]*z*d:0);
         q=house&&house.at||[0,1,1];gl.uniform4f(U.P,q[0],q[1],q[2],f.tilt);gl.uniform2f(U.J,f.fire,up);
         gl.uniform3f(U.D,l.shade[0],l.shade[1],l.shade[2]*(1-up));
         gl.drawArrays(gl.TRIANGLES,0,3);
@@ -275,6 +298,30 @@ var World=(function(){
             if(a>0)f.tilt=.05*Math.sin(f.t*2.1)*(1-a);
         }
         f.x=b[0]+f.dx+b[2]*.576;f.y=b[1]-box.top+b[3]*.9-f.alt;f.ground=b[1]-box.top+b[3]*.91;
+    }
+    // Le grand voyage. Chiffres en secondes : allumage, montée (le sol s'éloigne, le ciel noircit), la Terre rapetisse,
+    // Mars grandit, l'atmosphère s'embrase, puis la fusée se pose. say(nom) prévient js/mars.js à chaque étape
+    function ease(a,b,x){x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x);}
+    function voyage(dt){
+        var r=trip,b=box&&box.b;if(!b||farm)return;
+        var t=r.t+=dt,W=box.w,H=box.h,hold=Math.max(20,b[1]+b[3]*.5-H*.42),was=r.shift,q,c;
+        function step(n,at){if(t>=at&&!r.said[n]){r.said[n]=1;r.say(n);}}
+        if(t<17.4){
+            q=Math.max(0,t-1.7);c=(5*q+34*q*q)*H/850;r.fire=t<1.7?ease(0,1.4,t):1-ease(9.4,10.2,t)+ease(14.6,15.2,t);
+            r.tilt=.42*ease(6,9,t)*(1-ease(15.4,16.8,t));r.zoom=1+.45*ease(5.5,9,t)*(1-ease(15.8,17.2,t));r.space=ease(4.2,7.2,t);
+            r.stars=(r.stars||0)+dt*.055*ease(5,8,t);r.burn=ease(16.2,17.3,t);
+            if(t<11.9){q=W*(.012+2.3*Math.exp(-Math.max(0,t-6.2)*.86));r.globe=[W*(.5-.3*ease(6.2,10.5,t)),H*(.9-.12*ease(6.2,11,t))+q*.96+H*.5*(1-ease(5,6.6,t)),q,1];}
+            else{q=W*.017*Math.exp((t-11.9)*.93);r.globe=[W*(.78-.28*ease(12,17,t)),H*.17+q*.86,q,2];}
+            if(t<5)r.globe=null;
+        }else{
+            r.back=1;q=Math.min(1,(t-17.4)/6.8);c=3.2*H*Math.pow(1-q,2.1);r.globe=null;r.zoom=1;
+            r.space=1-ease(17.4,18.6,t);r.burn=1-ease(17.7,19.2,t);r.fire=ease(18.8,19.6,t)*(1-ease(24.2,24.7,t));r.tilt=.05*Math.sin(t*2.1)*(1-q);
+        }
+        r.alt=hold*(1-Math.exp(-c/hold));r.shift=c-r.alt;r.high=c;r.drop=was===undefined?0:r.shift-was;
+        r.dx=t<1.7||t>16?Math.sin(t*57)*1.1*Math.max(r.fire,r.burn)*(t<24?1:0):0;
+        r.x=b[0]+b[2]*.576;r.y=b[1]-box.top+b[3]*.9-r.alt;r.ground=b[1]-box.top+b[3]*.91+r.shift;
+        step('up',1.7);step('space',7.4);step('mars',12.4);step('entry',16.2);step('arrive',17.4);step('land',19.6);step('down',24.2);
+        if(t>=25.4){trip=null;r.say('end');}
     }
     // Téléphone à la peine : le décor perd en finesse pour que Francis reste fluide, et la retrouve quand ça va mieux.
     // Écran bridé à 30 images par seconde (économie d'énergie) : réduire n'y change rien, on vise alors 30.
@@ -298,16 +345,17 @@ var World=(function(){
         if(document.hidden||!on()){last=0;return;}
         var dt=last?(now-last)/1000:.016;last=now;if(dt>.5)dt=.05;
         if((typeof App!=='undefined'&&App.paused)||(!farm&&Puppet.focused()))return; // mini-jeu en cours : le décor se fige et lui laisse la machine
-        if(!api.idle&&!api.fixed&&dt<.4)tune(dt);
+        if(!api.idle&&!api.fixed&&!trip&&dt<.4)tune(dt);
         acc+=dt;var every=api.idle?.13:pace;if(acc<every)return;
         dt=Math.min(acc,.1);acc=0;time+=dt;
         Weather.tick(dt);
         if(!box||now-lastBox>400){lastBox=now;api.idle=busy();measure();}
         if(!box||!tex.N||!tex.L||(farm&&!tex.P))return;
-        pilot(dt);draw();Ambiance.draw(dt,box,farm,fly);
+        if(Weather.mars()){red();if(!farm&&!tex.R)return;}
+        if(trip)voyage(dt);else pilot(dt);draw();Ambiance.draw(dt,box,farm,trip||fly);
         if(!api.shown){api.shown=true;document.body.classList.add('monde');}
     }
-    function lost(){api.on=false;api.shown=false;fly=null;document.body.classList.remove('monde');if(typeof Weather!=='undefined'){Weather.lastBuildingState='';Weather.plain();}}
+    function lost(){api.on=false;api.shown=false;fly=trip=null;document.body.classList.remove('monde');if(typeof Weather!=='undefined'){Weather.lastBuildingState='';Weather.plain();}}
 
     var api={
         on:false,shown:false,idle:false,
@@ -347,7 +395,13 @@ var World=(function(){
             if(open)image('assets/backgrounds/enclos.png',function(i){if(on()&&!tex.P)upload('P',i);});
         },
         // Décollage de la fusée ; faux si elle est déjà partie ou hors de vue
-        launch:function(){if(!this.shown||farm||home!=='game'||fly||!box||!box.b)return false;fly={t:0,alt:0,dx:0,tilt:0,fire:0};return true;},
+        launch:function(){if(!this.shown||farm||home!=='game'||fly||trip||!box||!box.b)return false;fly={t:0,alt:0,dx:0,tilt:0,fire:0};return true;},
+        // Voyage vers Mars ; say(étape) est appelée à chaque moment. stop() l'interrompt. Faux si le décor n'est pas affiché
+        voyage:function(say){if(!this.shown||farm||home!=='game'||!box||!box.b)return false;fly=null;trip={t:0,alt:0,dx:0,tilt:0,fire:0,said:{},say:say};return true;},
+        stop:function(){trip=null;},
+        travelling:function(){return !!trip;},
+        shift:function(){return trip&&trip.shift||0;}, // de combien le sol est descendu pendant le voyage, en pixels
+        mars:function(){red();},
         // Position du soleil ou de la lune, en pixels de l'écran de jeu
         star:function(){return box&&box.star;},
         resize:function(){lastBox=0;}

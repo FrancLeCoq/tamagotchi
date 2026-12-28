@@ -324,6 +324,9 @@ var App={
         var be=document.getElementById('btn-envelope');if(be)be.addEventListener('click',function(){Features.renderQuests(self.pet);document.getElementById('quests-screen').classList.remove('hidden');self.markQuestsSeen();});
         var bj=document.getElementById('btn-journal');if(bj)bj.addEventListener('click',function(){Features.renderJournal(self.pet);document.getElementById('more-screen').classList.add('hidden');document.getElementById('journal-screen').classList.remove('hidden');});
         document.getElementById('btn-album').addEventListener('click',function(){Finds.render(document.getElementById('album-list'));document.getElementById('album-screen').classList.remove('hidden');});
+        document.getElementById('btn-mars').addEventListener('click',function(){Mars.ask();});
+        document.getElementById('btn-mars-go').addEventListener('click',function(){Mars.go();});
+        document.getElementById('btn-mars-later').addEventListener('click',function(){document.getElementById('mars-screen').classList.add('hidden');});
         document.getElementById('btn-guide').addEventListener('click',function(){document.getElementById('more-screen').classList.add('hidden');if(Garden.free(true))Guide.start();else Renderer.toast(I18n.t('gd_busy'));});
         document.querySelectorAll('[data-tab]').forEach(function(b){b.addEventListener('click',function(){self._shopTab=b.dataset.tab;self.openHousing();});});
         document.getElementById('btn-nav-more').addEventListener('click',function(){document.getElementById('more-screen').classList.remove('hidden');});
@@ -351,14 +354,14 @@ var App={
         document.getElementById('btn-play-catch').addEventListener('click',function(){self.doCatch();});
         document.getElementById('btn-play-roost').addEventListener('click',function(){self.doRoost();});
         document.getElementById('food-grid').addEventListener('click',function(e){var item=e.target.closest('[data-food]');if(item)self.doFeed(item.dataset.food);});
-        document.getElementById('btn-reset').addEventListener('click',function(){document.getElementById('more-screen').classList.add('hidden');if(confirm(I18n.t('t_reset_confirm'))){Storage.clear();Finds.reset();Guide.forget();self.pet=null;document.getElementById('game-screen').classList.remove('active');document.getElementById('splash-screen').classList.add('active');self.showSplash();}});
+        document.getElementById('btn-reset').addEventListener('click',function(){document.getElementById('more-screen').classList.add('hidden');if(confirm(I18n.t('t_reset_confirm'))){Storage.clear();Mars.reset();Finds.reset();Guide.forget();self.pet=null;document.getElementById('game-screen').classList.remove('active');document.getElementById('splash-screen').classList.add('active');self.showSplash();}});
 
         // Touch
         var touch=document.getElementById('scene-touch');
         ['pointerdown','pointermove'].forEach(function(ev){touch.addEventListener(ev,function(e){if(self.pet&&!self.pet.estMort&&!self.paused)Renderer.lookAtPoint(e.clientX,e.clientY,ev==='pointerdown');},{passive:true});});
         touch.addEventListener('click',function(e){
             if(!self.pet||self.pet.estMort||self.paused||self.isSwiping||Date.now()-self._gardenT<700)return;
-            if(Garden.tap(e.clientX,e.clientY))self._gardenT=Date.now();
+            if(Garden.tap(e.clientX,e.clientY)||!self._nearPet(e.clientX,e.clientY)&&Mars.tap(e.clientX,e.clientY))self._gardenT=Date.now();
             else if(!self._nearPet(e.clientX,e.clientY))Renderer.goTo(e.clientX);
         });
         touch.addEventListener('touchstart',function(e){self.touchStartX=e.touches[0].clientX;self.touchStartY=e.touches[0].clientY;self.isSwiping=false;},{passive:true});
@@ -367,7 +370,7 @@ var App={
             if(!self.pet||self.pet.estMort||self.paused)return;
             var cx=e.changedTouches[0].clientX,cy=e.changedTouches[0].clientY;
             if(self.isSwiping&&self._nearPet(self.touchStartX,self.touchStartY)){Engine.caress(self.pet);Renderer.petCaress();Features.trackQuest(self.pet,'caress',1);Renderer.showHeartAt(cx,cy-20);Renderer.toast('💕');Renderer.update(self.pet);Storage.save(self.pet);}
-            else if(!self.isSwiping&&Garden.tap(cx,cy))self._gardenT=Date.now(); // le « click » qui suit ne compte pas deux fois
+            else if(!self.isSwiping&&(Garden.tap(cx,cy)||!self._nearPet(cx,cy)&&Mars.tap(cx,cy)))self._gardenT=Date.now(); // le « click » qui suit ne compte pas deux fois
             else if(!self.isSwiping&&self._nearPet(cx,cy))self.tapPet(cx,cy);
         });
         touch.addEventListener('click',function(e){if(!self.pet||self.pet.estMort||self.paused||'ontouchstart' in window||Date.now()-self._gardenT<700)return;if(self._nearPet(e.clientX,e.clientY))self.tapPet(e.clientX,e.clientY);});
@@ -406,7 +409,7 @@ var App={
         var self=this;
         if(typeof Features!=='undefined'&&Features._clearTmp)Features._clearTmp();
         if(typeof Renderer!=='undefined'&&Renderer.clearEventArtifacts)Renderer.clearEventArtifacts();
-        Finds.clear();
+        Finds.clear();Mars.reset();
         Renderer.stopSleepAnimation(); // sinon le nouveau poussin hérite de la sieste de l'ancien
         this.pet=Engine.createPet('Francis');this._deathShown=false;Storage.save(this.pet);
         this.playBirthVideo(function(){
@@ -504,7 +507,7 @@ var App={
         (function move(){
             self.moveLoop=requestAnimationFrame(move);
             var now=performance.now(),dt=Math.min(.1,(now-prev)/1000);prev=now;
-            if(self.pet&&!self.pet.estMort&&!self.paused){Renderer.tickMovement(self.pet,dt);Garden.tick(dt);}
+            if(self.pet&&!self.pet.estMort&&!self.paused){Renderer.tickMovement(self.pet,dt);Garden.tick(dt);Mars.tick(dt);}
         })();
         this.saveInterval=setInterval(function(){Storage.save(self.pet);},60000);
         this.speechInterval=setInterval(function(){if(self.pet&&!self.pet.estMort&&!self.pet.isSleeping&&!self.paused&&Math.random()<.4){var m=Engine.getMood(self.pet);if(m!=='ok')Renderer.showSpeech(Engine.getDialogue(self.pet));}},12000);
@@ -549,7 +552,7 @@ var App={
         try{return parseFloat(localStorage.getItem('francis_record')||'0');}catch(e){return 0;}
     },
     gameTick:function(){
-        if(!this.pet||this.paused)return;
+        if(!this.pet||this.paused||Mars.busy())return; // en route vers Mars, le temps suspend son vol
         // Si la mort a été détectée (y compris au CHARGEMENT après une longue absence),
         // on affiche l'écran de mort + faucheuse UNE fois, au lieu de sortir silencieusement.
         if(this.pet.estMort){
@@ -885,7 +888,7 @@ var App={
         if(garden)Garden.render(plot,function(id,msg){document.getElementById('housing-screen').classList.add('hidden');Renderer.sceneNotif(msg);Garden.welcome(id);});
         for(var i=0;i<Engine.HOUSING.length;i++){var h=Engine.HOUSING[i],isCur=i===this.pet.housingLevel,isNext=i===this.pet.housingLevel+1;
         var cls='housing-item'+(isCur?' current':'')+(i>this.pet.housingLevel+1?' locked':'')+(isNext&&this.pet.coins>=h.cost?' can-buy':'');
-        list.innerHTML+='<div class="'+cls+'" data-housing="'+i+'"><span class="housing-emoji">'+h.emoji+'</span><div class="housing-info"><div class="housing-name">'+Engine.tName(h)+'</div><div class="housing-cost">'+(h.cost||I18n.t('m_free'))+' 🪙</div></div></div>';}
+        list.innerHTML+='<div class="'+cls+'" data-housing="'+i+'"><span class="housing-emoji">'+h.emoji+'</span><div class="housing-info"><div class="housing-name">'+Engine.tName(h)+'</div><div class="housing-cost">'+(h.cost||I18n.t('m_free'))+' 🪙</div>'+(h.id===5&&!this.pet.mars?'<div class="shop-effect">'+I18n.t('ma_tease')+'</div>':'')+'</div></div>';}
         list.querySelectorAll('[data-housing]').forEach(function(el){el.addEventListener('click',function(){var idx=+el.dataset.housing;if(idx===self.pet.housingLevel+1){var r=Engine.upgradeHousing(self.pet);Renderer.toast(r.msg);if(r.ok){Weather.lastBuildingState=null;Storage.save(self.pet);Renderer.update(self.pet);self.openHousing();}}});});
         document.getElementById('housing-screen').classList.remove('hidden');
     },

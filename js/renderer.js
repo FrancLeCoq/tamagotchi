@@ -167,7 +167,7 @@ var Renderer={
         else this._walkV=0;
         this._positionMoodEmoji();
         if(pet&&!pet.isSleeping)this._weatherLife(dt);
-        var b=this.els.speechBubble;if(b&&!b.classList.contains('hidden'))b.style.left=this.currentPetX+'%';
+        this._followBubble();
     },
     // ═══ FRANCIS ET LE TEMPS QU'IL FAIT — plumes trempées, neige sur le béret, souffle dans le froid ═══
     _soaked:0,_frost:0,_breath:2,
@@ -193,7 +193,7 @@ var Renderer={
             this._breath-=dt;
             if(g==='sneeze'&&a.gest.t/a.gest.d>.48&&!this._sneezed){this._sneezed=true;this._breath=0;}
             if(g!=='sneeze')this._sneezed=false;
-            if(this._breath<=0){
+            if(this._breath<=0&&!a.helmet){
                 this._breath=2.4+Math.random()*1.6;w=Ambiance.pet();var r=a.rig,f=r&&r.face;
                 if(w&&f)Ambiance.breath(w.x+w.face*(f[0]+f[2]*.75-r.w/2)*w.k,w.y-(r.gy-f[1]-f[2]*.35)*w.k,w.face);
             }
@@ -531,20 +531,25 @@ var Renderer={
 
     petHappyAnimation:function(){this._walking=false;this._rest=2;this.actor.play('joy');},
     showEmotion:function(e,d){this.els.emotionIcon.textContent=e;this.els.emotionBubble.classList.remove('hidden');var s=this;setTimeout(function(){s.els.emotionBubble.classList.add('hidden');},d||1500);},
-    showSpeech:function(t){
+    showSpeech:function(t,ms){
         if(Guide.on)return;
         var b=this.els.speechBubble,tx=this.els.speechText;
         tx.textContent=t;
         b.setAttribute('dir','ltr');
         // Position above current pet (bubble is now OUTSIDE pet-wrapper, no mirror)
         var petBottom=8; // pet wrapper bottom %
-        b.style.left=this.currentPetX+'%';
         b.style.bottom='42%';
-        b.style.transform='translateX(-50%)';
         b.classList.remove('hidden');
+        this._bubble=[b.offsetWidth/2,this.els.scene.clientWidth];this._followBubble();
         this.actor.talk(2);
         var s=this;clearTimeout(this._speechT);
-        this._speechT=setTimeout(function(){b.classList.add('hidden');},3000);
+        this._speechT=setTimeout(function(){b.classList.add('hidden');},ms||3000);
+    },
+    // La bulle suit Francis sans jamais sortir de l'écran ; sa pointe reste au-dessus de lui
+    _followBubble:function(){
+        var b=this.els.speechBubble,m=this._bubble;if(!b||!m||b.classList.contains('hidden'))return;
+        var x=this.currentPetX/100*m[1],c=Math.max(m[0]+6,Math.min(m[1]-m[0]-6,x)),t=Math.max(12-m[0],Math.min(m[0]-12,x-c));
+        b.style.left=c+'px';b.style.setProperty('--pointe',t+'px');
     },
     showSleepZ:function(){var z=document.createElement('div');z.className='zzz';z.textContent='Z';z.style.left=(this.currentPetX+5)+'%';z.style.top='35%';this.els.sceneItems.appendChild(z);setTimeout(function(){z.remove();},2000);},
     showHeartAt:function(x,y){

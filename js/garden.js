@@ -18,7 +18,7 @@ var Garden=(function(){
     ];
     var FLOWERS=[['lavande',-41,-23,20],['tournesol',-29,-26,27],['tulipe',-17,-21,21],['marguerite',-6,-25,20],['lavande',4,-22,21],['tulipe',14,-26,22],['tournesol',26,-23,24],['marguerite',37,-24,20],['tulipe',-34,-15,18],['marguerite',22,-15,17]]; // image, x, y du pied, largeur (% du parterre)
     var WISHES=[[60,40],[120,30],[250,22],[800,8]]; // pièces, chances sur 100
-    var cv=null,x=null,top=-1,W=0,H=0,D=1,S=1,t=0,acc=0,lag=.016,cache={},key='',tint='#fff',snowed=0,idle=false,seen=0,blank=true,sails=0,pops={},toss=null,sparks=[],bird={t:4,on:0},TAU=Math.PI*2;
+    var cv=null,x=null,top=-1,W=0,H=0,D=1,S=1,t=0,acc=0,lag=.016,down=0,cache={},key='',tint='#fff',snowed=0,idle=false,seen=0,blank=true,sails=0,pops={},toss=null,sparks=[],bird={t:4,on:0},TAU=Math.PI*2;
     function clamp(v,a,b){return v<a?a:(v>b?b:v);}
     function rnd(a,b){return a+Math.random()*(b-a);}
     function pet(){return typeof App!=='undefined'&&App.pet;}
@@ -97,7 +97,7 @@ var Garden=(function(){
         if(it.id==='parterre'){
             put('parterre',p.x,p.y,p.w,{sx:sx,sy:sy});
             for(i=0;i<FLOWERS.length;i++){f=FLOWERS[i];put(f[0],p.x+f[1]/100*p.w,p.y+f[2]/100*p.w*.62,f[3]/100*p.w,{rot:Math.sin(t*(1.3+(i%3)*.17)+i*1.9)*(.035+.05*gust)-.13*gust,sx:sx,sy:sy,shade:.7});}
-            return;
+            if(Weather.mars()&&sy===1)bubble(p,p.w*.55,p.w*.5);return;
         }
         if(it.id==='epouvantail'){put('epouvantail',p.x,p.y,p.w,{rot:Math.sin(t*1.7)*(.012+.03*gust)-.03*gust,sx:sx,sy:sy,shade:1});return;}
         put(it.id,p.x,p.y,p.w,{sx:sx,sy:sy,shade:1});
@@ -107,11 +107,18 @@ var Garden=(function(){
             if(on>.02&&sy===1){glow(lx,ly,p.w*2.5,'255,178,78',.5*on*fl);glow(lx,ly,p.w*.42,'255,236,170',.95*on*fl);
                 x.save();x.translate(lx-p.w*.1,p.y-1);x.scale(1,.24);glow(0,0,p.w*1.75,'255,170,70',.42*on*fl);x.restore();}
         }
-        if(it.id==='nichoir')tit(p,dt,night>.4||n.rain>.3||n.storm>.3);
+        if(it.id==='nichoir'){tit(p,dt,night>.4||n.rain>.3||n.storm>.3);if(Weather.mars()&&sy===1)bubble(p,p.w*.82,p.h*1.12);}
         if(it.id==='puits'&&sy===1&&wishReady()){
             var up=Math.sin(t*2.2)*3*S,sc=1+.06*Math.sin(t*3.1);glow(p.x,p.y-p.h*1.16+up,p.w*.42,'255,220,120',.4);
             put('etoile',p.x,p.y-p.h*1.06+up,p.w*.3,{bright:true,sx:sc,sy:sc});
         }
+    }
+    // Sur Mars, ce qui est vivant pousse sous une bulle de verre
+    function bubble(p,w,h){
+        var X=p.x,Y=p.y+3*S,b=.45+.55*(1-dark()),g=x.createLinearGradient(X-w,0,X+w,0);g.addColorStop(0,'rgba(214,240,255,.34)');g.addColorStop(.25,'rgba(214,240,255,.08)');g.addColorStop(.75,'rgba(214,240,255,.05)');g.addColorStop(1,'rgba(214,240,255,.3)');
+        x.beginPath();x.moveTo(X-w,Y);x.bezierCurveTo(X-w*1.02,Y-h*1.32,X+w*1.02,Y-h*1.32,X+w,Y);x.ellipse(X,Y,w,w*.13,0,0,Math.PI);x.fillStyle=g;x.fill();x.lineWidth=1.4*S;x.strokeStyle='rgba(255,255,255,'+.75*b+')';x.stroke();
+        x.beginPath();x.ellipse(X,Y,w,w*.13,0,0,Math.PI);x.lineWidth=3.4*S;x.strokeStyle='rgb('+[226,222,232].map(function(v){return Math.round(v*b);})+')';x.stroke();
+        x.beginPath();x.moveTo(X-w*.74,Y-h*.36);x.quadraticCurveTo(X-w*.66,Y-h*.72,X-w*.36,Y-h*.86);x.lineWidth=4*S;x.lineCap='round';x.strokeStyle='rgba(255,255,255,'+.6*b+')';x.stroke();
     }
     // Une mésange sort du nichoir, regarde le temps qu'il fait, et rentre
     function tit(p,dt,away){
@@ -126,7 +133,7 @@ var Garden=(function(){
     function forecast(){
         var W0=Weather.startTime,h0=Weather.getHour(),out=[],now=mood(),was=-1;
         function mood(){var p=Weather.plan(),h=Weather.getHour(),r=alive()?p.rain>.3:Weather._isRaining();
-            return p.storm>.4&&r?'⛈️':(r?'🌧️':(alive()&&p.snow>.3?'❄️':(alive()&&p.rainbow>.4?'🌈':(alive()&&p.aurora>.4?'🌌':(h>=20||h<6?'🌙':'☀️')))));}
+            return p.dust>.4?'🌪️':p.storm>.4&&r?'⛈️':(r?'🌧️':(alive()&&p.snow>.3?'❄️':(alive()&&p.rainbow>.4?'🌈':(alive()&&p.aurora>.4?'🌌':(h>=20||h<6?'🌙':'☀️')))));}
         for(var d=.25;d<24&&out.length<3;d+=.25){Weather.startTime=W0-d*Weather.HOUR_MS;var m=mood();if(m!==now&&d-was>=1){out.push(m+' '+Math.floor((h0+d)%24)+' h');was=d;now=m;}}
         Weather.startTime=W0;
         return out.join('   ');
@@ -173,6 +180,7 @@ var Garden=(function(){
                 if(w!==W||h!==H||d!==D){W=w;H=h;D=d;top=-1;cache={};document.body.classList.toggle('bas',H<300);}
                 S=(App._isDesktop?.7:1)*clamp(H/606,.72,1.3);light();
             }
+            var gone=World.shift();if(gone!==down){down=gone;cv.style.transform=gone?'translateY('+gone+'px)':'';cv.style.visibility=gone>H*.7?'hidden':'';} // en route vers Mars, il reste au sol
             if(!W||idle||Puppet.focused())return;
             Finds.live(dt);
             if(acc<(lag>.03?.075:.03))return; // appareil qui peine : le jardin s'anime deux fois moins souvent

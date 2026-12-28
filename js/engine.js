@@ -159,7 +159,7 @@ const Engine = {
         if(elapsed<0.005) return pet;
         // Cap offline decay at 30h max (after that the pet may die)
         if(elapsed>30) elapsed=30;
-        var m=this.STAGES[pet.stade].depletion;
+        var m=this.STAGES[pet.stade].depletion*(pet.mars?.8:1); // pesanteur légère : sur Mars, il se fatigue moins
         if(pet.isSleeping){
             pet.energie=this.cl(pet.energie+elapsed*15);
             pet.faim=this.cl(pet.faim-elapsed*2*m);
