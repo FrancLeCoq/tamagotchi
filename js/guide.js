@@ -13,6 +13,7 @@ var Guide=(function(){
         {k:'gd_find',act:'find'},
         {k:'gd_album',at:['btn-album']},
         {k:'gd_care',at:['row','btn-envelope']},
+        {k:'gd_roost',at:['btn-jouer']},
         {k:'gd_hens',at:['btn-enclos-badge']},
         {k:'gd_house',at:['btn-housing']},
         {k:'gd_end',go:'gd_bye',gest:'joy'}

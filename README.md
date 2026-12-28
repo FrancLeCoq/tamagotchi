@@ -15,12 +15,12 @@ A full Tamagotchi-style game playable directly inside Telegram. Raise **Francis*
 - **Mini-games**: Catch the grains, Catch the food, Roost Clicker, Tic-tac-toe, Mini Sudoku, Reading
 - **Enclosure / farm**: buy hens, feed and clean the pen, collect eggs for coins
 - **Random events** with timed choices: Foxes attack, Storm, Covid19 pandemic, Chantal's visit
-- **Guided tour**: on first launch Francis himself explains, in a few speech bubbles, how to earn coins and how to spend them (`js/guide.js`, replayable from “More”)
+- **Guided tour**: on first launch Francis himself explains, in a few speech bubbles, how to earn coins (his trick: Play → Roost Clicker) and how to spend them (`js/guide.js`, replayable from “More”)
 - **Finds & album**: 20 little treasures (4 of them only on Mars) appear in the meadow depending on the weather, the time and the season; tap one and Francis runs to fetch it for coins. The album survives Francis (`js/finds.js`)
 - **Garden**: flower bed, lantern, windmill, scarecrow, birdhouse and wishing well stand in the scene, follow the light, wind and snow, and each has a real effect (`js/garden.js`, drawings in `js/art.js`)
 - **Living world**: sky, clouds, sun, moon phases, stars, wind, shadows and puddles are computed live and shared by the splash screen, the main scene and the enclosure
 - **Living weather**: rain, thunderstorms, snow, mist, wind, rainbows and northern lights, following the real season (snow in winter, petals in spring, leaves in autumn)
-- **Characters in relief**: lit by the sun, the moon and the lightning; Francis turns his head towards your finger, walks where you tap, gets wet, shivers in the snow and jumps at thunder
+- **Characters in relief**: lit by the sun, the moon and the lightning; Francis turns his head towards your finger, turns around in 3D, walks where you tap, gets wet, shivers in the snow and jumps at thunder
 - **Housing upgrades**: Henhouse → Wooden house → Brick house → Castle → Palace → SpaceX
 - **Mission to Mars**: as soon as Francis owns the SpaceX rocket, at any age, he can climb aboard for a one-way trip (lift-off, space, atmospheric entry, landing). The game then goes on (and he keeps growing) in a Martian scene, the rocket standing beside him: blue sunsets, two moons, dust storms, light gravity, a glass helmet, new finds and friendly visitors (`js/mars.js`; the landscape is rendered by `tools/mars.py`)
 - **Bilingual**: English (default) / French, switchable instantly via flag buttons
