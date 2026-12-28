@@ -383,7 +383,7 @@ var Puppet=(function(){
         this.sac={hr:0,fx:0,fy:0,hx:0,hy:0};this.nextSac=0;
         this.blink=1;this.nextBlink=rnd(.5,4);
         this.talkT=0;this.mover=null;
-        this.sad=0;this.mood=0;this.quiv=0;this.tears=[];this.nextTear=rnd(.3,.9);this.eye=0;this.gazeT=this.gazeX=this.gazeY=0; // chagrin voulu, chagrin affiché, sanglot, larmes
+        this.sad=0;this.mood=0;this.quiv=0;this.tears=[];this.nextTear=rnd(.3,.9);this.eye=0;this.helmet=false;this.dome=0;this.floaty=false;this.gazeT=this.gazeX=this.gazeY=0; // chagrin voulu, chagrin affiché, sanglot, larmes
         var human=this.rig&&(this.rig.kind==='biped'||this.rig.kind==='ghost');
         // Oiseau : la tête bouge par à-coups vifs. Humain : mouvements amples et doux.
         this.sp={hr:new Spring(human?.9:3.8,.85),fx:new Spring(human?1:4.2,.9),fy:new Spring(human?1:4.2,.9),hx:new Spring(human?.9:3.8,.85),hy:new Spring(human?.9:3.8,.85),
@@ -521,6 +521,10 @@ var Puppet=(function(){
                 this.gest.t+=dt;var u=this.gest.t/this.gest.d;
                 if(u>=1)this.gest=null;else this.gest.g.f(p,u,this.gest.t,this);
             }
+            // Casque de cosmonaute : il s'ouvre pour manger ou se laver
+            var hood=this.helmet&&!/eating|shower|brushing/.test(this.state)?1:0;this.dome+=clamp(hood-this.dome,-dt*2.6,dt*2.6);
+            // Pesanteur martienne : trois fois plus faible, tout rebondit
+            if(this.floaty)p.jump=Math.min(125,p.jump*1.8+this.walkW*20*Math.abs(Math.sin(this.phase*TAU)));
             if(this.talkT>0){this.talkT-=dt;var te=ss(0,.25,this.talkT);p.hr+=.05*te*Math.sin(t*15);p.hy-=3*te*Math.abs(Math.sin(t*15));}
 
             // Demi-tour : pivote rapidement avec un petit pas
@@ -668,7 +672,7 @@ var Puppet=(function(){
         gl.bindBuffer(gl.ARRAY_BUFFER,m.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);
         gl.vertexAttribPointer(A.a_p,2,gl.FLOAT,false,56,0);gl.vertexAttribPointer(A.a_i,4,gl.FLOAT,false,56,8);
         gl.vertexAttribPointer(A.a_w,4,gl.FLOAT,false,56,24);gl.vertexAttribPointer(A.a_x,4,gl.FLOAT,false,56,40);
-        solve(r,p);if(!flat)trackTears(a);gl.uniform3fv(U.u_b,B);
+        solve(r,p);if(!flat){trackTears(a);trackDome(a);}gl.uniform3fv(U.u_b,B);
         var f=turnW(a.face),hw=(V[2]-V[0])/2,hh=(V[3]-V[1])/2,gust=l.wind||0;
         gl.uniform4f(U.u_r,f/hw,-1/hh,(r.w/2-V[0]-hw-f*r.w/2)/hw,(V[1]+hh+up)/hh);
         gl.uniform2f(U.u_f,p.fx*u*.55,p.fy*u*.55);
@@ -708,6 +712,36 @@ var Puppet=(function(){
         var r=a.rig,p=a.pose,i,e,d,c;a.wet=null;if(!r.jaw||(!a.mood&&!a.tears.length))return;
         if(a.mood>.3){a.wet=[[],[]];for(e=0;e<2;e++)for(i=0;i<6;i++)a.wet[e].push(cheek(r,p,e,i/5));}
         for(i=0;i<a.tears.length;i++){d=a.tears[i];if(d.step<2||(d.step===2&&!d.free)){c=cheek(r,p,d.e,d.q);d.X=c[0];d.Y=c[1];d.free=d.step===2;}}
+    }
+    // Casque : une bulle de verre qui suit la tête [x, y, rayon dans le dessin], posée sur un collier
+    var DOMES={coq_vieux:[284,196,146],chantal:[222,196,132]};
+    function trackDome(a){
+        var r=a.rig,d=DOMES[r.name];a.globe=null;if(!d||!a.helmet&&a.dome<=0)return;
+        var x=r.left?r.w-d[0]:d[0],c=place(r,a.pose,x,d[1]),q=place(r,a.pose,x,d[1]+d[2]*.9);a.globe=[c[0],c[1],d[2],Math.atan2(c[0]-q[0],q[1]-c[1]),q[0],q[1]];
+    }
+    function drawDome(it){
+        var a=it.a,r=a.rig,g=a.globe;if(!g)return;
+        var c=it.ctx,k=it.k,f=turnW(a.face),jump=a.pose.jump*r.u,R=g[2]*k,sx=Math.abs(f),v=a.dome,l=(a.indoor?STUDIO:light).land,b=l?clamp((l[0]+l[1]+l[2])/3,.45,1):1,h;
+        c.save();c.translate(it.x+(g[0]-r.w/2)*k*f,it.y+(g[1]-r.gy-jump)*k);c.rotate(g[3]*(f<0?-1:1));c.scale(.8+.2*sx,1);
+        function col(q,w){return 'rgba('+Math.round(q[0]*b)+','+Math.round(q[1]*b)+','+Math.round(q[2]*b)+','+(w===undefined?1:w)+')';}
+        // collier
+        c.lineCap='round';c.beginPath();c.ellipse(0,R*.84,R*.62,R*.19,0,.1,Math.PI-.1);c.strokeStyle=col([92,98,122]);c.lineWidth=R*.2;c.stroke();
+        c.beginPath();c.ellipse(0,R*.82,R*.62,R*.19,0,.12,Math.PI-.12);c.strokeStyle=col([232,236,246]);c.lineWidth=R*.13;c.stroke();
+        c.beginPath();c.ellipse(0,R*.845,R*.62,R*.19,0,.5,Math.PI-.5);c.strokeStyle=col([240,112,52]);c.lineWidth=R*.045;c.stroke();
+        // antenne et son voyant
+        c.beginPath();c.moveTo(-R*.63,R*.8);c.lineTo(-R*.98,R*.26);c.strokeStyle=col([170,176,196]);c.lineWidth=R*.04;c.stroke();
+        c.fillStyle=a.t%1.6<.8?'#ff5a4a':'#8c2b2b';c.beginPath();c.arc(-R*.98,R*.24,R*.065,0,TAU);c.fill();
+        if(v>.01){
+            c.globalAlpha=v*v;h=R*(.9+.1*v);
+            var q=c.createRadialGradient(-h*.12,-h*.16,h*.35,0,0,h);q.addColorStop(0,'rgba(200,232,255,.03)');q.addColorStop(.72,'rgba(190,226,255,.1)');q.addColorStop(.93,'rgba(206,236,255,.34)');q.addColorStop(1,'rgba(240,250,255,.62)');
+            c.fillStyle=q;c.beginPath();c.arc(0,0,h,0,TAU);c.fill();
+            c.lineWidth=Math.max(1,R*.022);c.strokeStyle='rgba(255,255,255,'+(.4+.45*b)+')';c.stroke();
+            // reflets : la fenêtre du ciel en haut à gauche, le sol en bas à droite
+            c.fillStyle='rgba(255,255,255,'+(.24+.36*b)+')';c.beginPath();c.arc(0,0,h*.86,Math.PI*1.08,Math.PI*1.4);c.arc(-h*.05,-h*.05,h*.7,Math.PI*1.37,Math.PI*1.11,true);c.fill();
+            c.beginPath();c.arc(0,0,h*.86,Math.PI*1.45,Math.PI*1.52);c.arc(-h*.03,-h*.05,h*.74,Math.PI*1.51,Math.PI*1.46,true);c.fill();
+            c.strokeStyle=l?'rgba(255,190,140,.38)':'rgba(190,220,255,.38)';c.lineWidth=R*.05;c.beginPath();c.arc(0,0,h*.88,.12,.85);c.stroke();
+        }
+        c.restore();
     }
     function drawTears(it){
         var a=it.a,r=a.rig,c=it.ctx,k=it.k,f=turnW(a.face),jump=a.pose.jump*r.u,i,e,d;
@@ -850,7 +884,7 @@ var Puppet=(function(){
                 it=batch[i];r=it.a.rig;V=it.a.cell;
                 shadow(it.ctx,it.a,it.x,it.y,it.k,from,it);
                 it.ctx.drawImage(from,it.gx,it.gy,it.gw,it.gh,it.x+(V[0]-r.w/2)*it.k,it.y+(V[1]-r.gy-(V===r.view?0:it.a.pose.jump*r.u))*it.k,(V[2]-V[0])*it.k,(V[3]-V[1])*it.k);
-                drawTears(it);
+                drawTears(it);drawDome(it);
             }
             batch=[];area=0;
         }
@@ -865,7 +899,7 @@ var Puppet=(function(){
                 var p=it.a.pose,c=it.ctx;shadow(c,it.a,it.x,it.y,it.k);
                 c.save();c.translate(it.x+(r.px-r.w/2)*it.k*it.a.face,it.y+(r.py-r.gy+p.by-p.jump)*it.k);c.scale(turnW(it.a.face)*it.k*p.bsx,it.k*p.bsy);c.rotate(p.br+p.hr*.25);if(r.left)c.scale(-1,1);c.drawImage(r.img,r.left?r.px-r.w:-r.px,-r.py);
                 if(it.a.mood&&r.jaw){c.globalAlpha=it.a.mood;c.drawImage(sadFace(r),-r.px,-r.py);}
-                c.restore();solve(r,p);trackTears(it.a);drawTears(it);
+                c.restore();solve(r,p);trackTears(it.a);trackDome(it.a);drawTears(it);drawDome(it);
             }
         }
         flush();

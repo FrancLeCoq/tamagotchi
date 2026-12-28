@@ -23,9 +23,15 @@ var Finds=(function(){
         {id:'cerisier',coins:20,w:8,come:'float',when:function(c){return c.season==='printemps'&&c.day&&c.dry;}},
         {id:'papillon',coins:20,w:8,come:'fly',when:function(c){return c.season==='ete'&&c.day&&c.dry;}},
         {id:'gland',coins:20,w:8,when:function(c){return c.season==='automne'&&c.day&&c.dry;}},
-        {id:'cristal',coins:20,w:8,come:'float',shine:'190,230,255',when:function(c){return c.season==='hiver'&&(c.snow>.2||c.white);}}
+        {id:'cristal',coins:20,w:8,come:'float',shine:'190,230,255',when:function(c){return c.season==='hiver'&&(c.snow>.2||c.white);}},
+        // rien que sur Mars
+        {id:'fossile',mars:1,coins:25,w:8,when:function(c){return c.day;}},
+        {id:'robot',mars:1,coins:35,w:6,come:'crawl',when:function(c){return c.day&&c.dust<.3;}},
+        {id:'meteorite',mars:1,coins:45,w:6,come:'fall',shine:'255,150,70',when:function(c){return c.night;}},
+        {id:'rose',mars:1,coins:60,w:9,shine:'255,206,160',when:function(c){return c.dust>.3||c.frost;}}
     ];
-    var PAGES=[{id:'soleil',icon:'☀️',bonus:200},{id:'pluie',icon:'🌧️',bonus:200},{id:'nuit',icon:'🌙',bonus:200},{id:'saisons',icon:'🍂',bonus:500}];
+    var ALSO={oeuf:1,lune:1,etoile:1}; // celles de la Terre qu'on trouve aussi sur Mars
+    var PAGES=[{id:'soleil',icon:'☀️',bonus:200},{id:'pluie',icon:'🌧️',bonus:200},{id:'nuit',icon:'🌙',bonus:200},{id:'saisons',icon:'🍂',bonus:500},{id:'mars',icon:'🔴',bonus:1000}];
     var KEY='francis_album',FIRST=20,book=null,cur=null,wait=11,t=0,TAU=Math.PI*2,cardT=0;
     function clamp(v,a,b){return v<a?a:(v>b?b:v);}
     function rnd(a,b){return a+Math.random()*(b-a);}
@@ -45,12 +51,12 @@ var Finds=(function(){
     // ── Le temps qu'il fait, vu par les trouvailles ──
     function sky(){
         var n=Weather.now,on=typeof World!=='undefined'&&World.shown,bri=Weather.getBri(),night=on?(Weather.light.night||0)>.5:bri<.45,rain=on?n.rain:(Weather._isRaining()?1:0);
-        return {day:!night,night:night,rain:rain,dry:rain<.1,wet:on?n.wet:rain,white:on&&n.snowed>.3,snow:on?n.snow:0,fog:on?n.fog:0,rainbow:on?n.rainbow:0,wind:on?n.wind:.3,clear:!on||(Weather.light.gray||0)<.5,season:Weather.season()};
+        return {mars:Weather.mars(),dust:on?n.dust:(Weather.isDusty()?1:0),frost:on&&n.snowed>.12,day:!night,night:night,rain:rain,dry:rain<.1,wet:on?n.wet:rain,white:on&&n.snowed>.3,snow:on?n.snow:0,fog:on?n.fog:0,rainbow:on?n.rainbow:0,wind:on?n.wind:.3,clear:!on||(Weather.light.gray||0)<.5,season:Weather.season()};
     }
     // Tire une trouvaille possible maintenant ; sure (visite guidée) : jamais « rien », pas les plus rares, et posée au sol si possible
     function pick(sure){
         var c=sky(),a=album(),bag=[],sum=sure?0:3;
-        LIST.forEach(function(f){if(!f.when(c)||sure&&f.w<3)return;var w=f.w*(a.n[f.id]?1:2);bag.push([f,w]);sum+=w;});
+        LIST.forEach(function(f){if((c.mars?!f.mars&&!ALSO[f.id]:f.mars)||!f.when(c)||sure&&f.w<3)return;var w=f.w*(a.n[f.id]?1:2);bag.push([f,w]);sum+=w;});
         if(sure){var low=bag.filter(function(b){return !/float|fall|fly/.test(b[0].come);});if(low.length){bag=low;sum=0;bag.forEach(function(b){sum+=b[1];});}}
         if(!bag.length)return null;
         var r=Math.random()*sum;for(var i=0;i<bag.length;i++){r-=bag[i][1];if(r<0)return bag[i][0];}
@@ -158,7 +164,7 @@ var Finds=(function(){
             var q=(t*.62)%1;if(q<.42&&c.on>0){var r=6.5*S*Math.sin(q/.42*Math.PI),a=o.x+w*.34,b=y-w*.86;x.fillStyle='rgba(255,255,245,'+o.a+')';x.beginPath();for(var k=0;k<8;k++){var z=k*TAU/8,v=k%2?r*.26:r;x[k?'lineTo':'moveTo'](a+Math.sin(z)*v,b-Math.cos(z)*v);}x.fill();}
         },
         // Fait apparaître une trouvaille maintenant (id au choix, sinon ce que permet le temps)
-        show:function(id,at){api.taken=false;var f=id?find(id):pick(true)||find('plume');appear(f,at);return f.id;},
+        show:function(id,at){api.taken=false;var f=id?find(id):pick(true)||find(Weather.mars()?'fossile':'plume');appear(f,at);return f.id;},
         reset:function(){book=null;cur=null;try{localStorage.removeItem(KEY);}catch(e){}badge();},
         render:function(box){
             var a=album(),n=count(),fresh=a.fresh;
