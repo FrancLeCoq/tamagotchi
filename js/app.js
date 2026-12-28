@@ -345,7 +345,7 @@ var App={
             Renderer.toast(I18n.t(self.notifEnabled?'t_notif_on':'t_notif_off'));
             self.syncPetState(true); // informe le serveur (notifs_on + état + langue)
         });
-        document.getElementById('btn-evo-ok').addEventListener('click',function(){Renderer.hideEvolution();});
+        document.getElementById('btn-evo-ok').addEventListener('click',function(){Renderer.hideEvolution();if(self.pet)Renderer.update(self.pet);});
         document.getElementById('btn-restart').addEventListener('click',function(){Renderer.hideDeath();self.newGame();});
         document.getElementById('btn-play-game').addEventListener('click',function(){self.doPlay();});
         document.getElementById('btn-play-study').addEventListener('click',function(){self.doStudy();});
@@ -889,7 +889,7 @@ var App={
         for(var i=0;i<Engine.HOUSING.length;i++){var h=Engine.HOUSING[i],isCur=i===this.pet.housingLevel,isNext=i===this.pet.housingLevel+1;
         var cls='housing-item'+(isCur?' current':'')+(i>this.pet.housingLevel+1?' locked':'')+(isNext&&this.pet.coins>=h.cost?' can-buy':'');
         list.innerHTML+='<div class="'+cls+'" data-housing="'+i+'"><span class="housing-emoji">'+h.emoji+'</span><div class="housing-info"><div class="housing-name">'+Engine.tName(h)+'</div><div class="housing-cost">'+(h.cost||I18n.t('m_free'))+' 🪙</div>'+(h.id===5&&!this.pet.mars?'<div class="shop-effect">'+I18n.t('ma_tease')+'</div>':'')+'</div></div>';}
-        list.querySelectorAll('[data-housing]').forEach(function(el){el.addEventListener('click',function(){var idx=+el.dataset.housing;if(idx===self.pet.housingLevel+1){var r=Engine.upgradeHousing(self.pet);Renderer.toast(r.msg);if(r.ok){Weather.lastBuildingState=null;Storage.save(self.pet);Renderer.update(self.pet);self.openHousing();}}});});
+        list.querySelectorAll('[data-housing]').forEach(function(el){el.addEventListener('click',function(){var idx=+el.dataset.housing;if(idx===self.pet.housingLevel+1){var r=Engine.upgradeHousing(self.pet);Renderer.toast(r.msg);if(r.ok){Weather.lastBuildingState=null;Storage.save(self.pet);Renderer.update(self.pet);if(Mars.ready())document.getElementById('housing-screen').classList.add('hidden');else self.openHousing();}}});}); // la fusée achetée, on referme : elle est là, et Mars l'attend
         document.getElementById('housing-screen').classList.remove('hidden');
     },
     openFarm:function(){if(!this.pet)return;Farm.open(this.pet);this.bindFarmButtons();clearInterval(this.farmWalkLoop);var el=document.getElementById('farm-francis'),img=document.getElementById('farm-francis-img');if(el&&img&&this.pet){var sp=Engine.STAGES[this.pet.stade].sprite;img.src=sp;Renderer.farmActor.setSrc(sp);/* Francis FIXED: 5% from left, 50% from bottom — never overlaps hens */el.style.left='5%';el.style.bottom='50%';el.style.top='auto';}},

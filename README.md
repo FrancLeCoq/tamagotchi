@@ -22,7 +22,7 @@ A full Tamagotchi-style game playable directly inside Telegram. Raise **Francis*
 - **Living weather**: rain, thunderstorms, snow, mist, wind, rainbows and northern lights, following the real season (snow in winter, petals in spring, leaves in autumn)
 - **Characters in relief**: lit by the sun, the moon and the lightning; Francis turns his head towards your finger, walks where you tap, gets wet, shivers in the snow and jumps at thunder
 - **Housing upgrades**: Henhouse → Wooden house → Brick house → Castle → Palace → SpaceX
-- **Mission to Mars**: once Francis is old and owns the SpaceX rocket, he can climb aboard for a one-way trip (lift-off, space, atmospheric entry, landing). The game then goes on in a Martian scene, the rocket standing beside him: blue sunsets, two moons, dust storms, light gravity, a glass helmet, new finds and friendly visitors (`js/mars.js`; the landscape is rendered by `tools/mars.py`)
+- **Mission to Mars**: as soon as Francis owns the SpaceX rocket, at any age, he can climb aboard for a one-way trip (lift-off, space, atmospheric entry, landing). The game then goes on (and he keeps growing) in a Martian scene, the rocket standing beside him: blue sunsets, two moons, dust storms, light gravity, a glass helmet, new finds and friendly visitors (`js/mars.js`; the landscape is rendered by `tools/mars.py`)
 - **Bilingual**: English (default) / French, switchable instantly via flag buttons
 - **$FRANC wallet gating**: connect a Solana wallet holding $FRANC to play unlimited
 - **Save** via localStorage + Telegram CloudStorage
