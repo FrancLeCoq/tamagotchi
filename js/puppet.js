@@ -608,7 +608,7 @@ var Puppet=(function(){
             var side=this.face<0?-1:1,gz=this.gazeT>0&&!asleep?Math.min(1,this.gazeT*3):0;if(gz)this.gazeT-=dt;
             var lx=sp.lx.step(gz*this.gazeX*side,dt),ly=sp.ly.step(gz*this.gazeY,dt);
             p.yh+=p.fx*.024+lx*.42;p.ph+=p.fy*.016+ly*.2;p.hr+=ly*.1+lx*.03;p.hx+=lx*7;p.hy+=ly*5;p.fx+=lx*4;p.fy+=ly*4;
-            p.yh=clamp(p.yh,-.46,.3);p.yb+=lx*.12+.035*wob(t*.55,this.seed*9)*(asleep?0:1);
+            p.yh=r.yaw?clamp(p.yh,r.yaw[0],r.yaw[1]):clamp(p.yh,-.46,.3);p.yb+=lx*.12+.035*wob(t*.55,this.seed*9)*(asleep?0:1);
             if(this.walkW>.002){walkPose(p,this,r,this.walkW);p.yb+=.1*Math.sin(this.phase*TAU)*this.walkW;p.yh-=.06*Math.sin(this.phase*TAU)*this.walkW;}
             // Vent : la tête rentre un peu, la queue se couche
             var gust=(this.indoor?STUDIO:light).wind*side;if(gust){p.tr+=gust*(.12+.05*Math.sin(t*5.3+this.seed*7));p.br+=gust*.025;p.wr+=Math.abs(gust)*.05*(1+Math.sin(t*9));}
